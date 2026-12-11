@@ -61,12 +61,11 @@ Or from PyPI, if you would rather run it next to something else:
 
 ```bash
 pip install leistungsbot
-LEISTUNGSBOT_CONFIG_FILE=BotConfig.yml python -m leistungsbot
+LEISTUNGSBOT_CONFIG_FILE=BotConfig.yml leistungsbot
 ```
 
-The same line works from a checkout. There is a `leistungsbot` console
-script as well, but it points at a `main` that `leistungsbot/__main__.py`
-does not export - use `python -m` until that is fixed.
+You can also run `LEISTUNGSBOT_CONFIG_FILE=BotConfig.yml python -m leistungsbot`,
+including from a source checkout.
 
 
 ## Configuration
