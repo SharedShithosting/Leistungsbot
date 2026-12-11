@@ -517,12 +517,20 @@ class Helper:
             self.approve_location_button(rand_id, index),
         )
 
-    def add_location(self, rand_id, index) -> LeistungsReturnCodes:
+    def add_location(
+        self,
+        rand_id,
+        index,
+    ) -> tuple[LeistungsReturnCodes, str | None]:
         data = self.load_from_rand_file(rand_id)
-        return self.db.addLocation(
-            data[index]["place_id"],
-            data[index]["name"],
+        place_id, name = data[index]["place_id"], data[index]["name"]
+        result = self.db.addLocation(place_id, name)
+        existing_name = (
+            self.db.getLocationNameByPlaceId(place_id)
+            if result == LeistungsReturnCodes.DB_DUPLICATE
+            else None
         )
+        return result, existing_name
 
     def backup_filename(self, now: datetime = None) -> str:
         now = now if now else datetime.now()

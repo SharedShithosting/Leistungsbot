@@ -21,6 +21,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from leistungsbot.BotHelper import LeistungsTyp
+from leistungsbot.leistungs_db import SCHEMA
 from leistungsbot.leistungs_db import LeistungsDB
 from leistungsbot.leistungs_db import LeistungsTagState
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
@@ -137,6 +138,135 @@ def test_the_same_place_twice_is_a_duplicate(db):
         db.addLocation("place-a", "Bar A") == LeistungsReturnCodes.DB_DUPLICATE
     )
     assert len(db.getAllLocations()) == 1
+
+
+def test_a_second_name_for_the_same_place_is_a_duplicate(db):
+    add_location(db, "Bar A")
+
+    assert db.addLocation("place-a", "Bar A alias") == (
+        LeistungsReturnCodes.DB_DUPLICATE
+    )
+    assert db.getAllLocations() == [["Bar A"]]
+    assert db.google.getPlaceInfo.call_count == 1
+
+
+def test_reopening_merges_duplicate_places_without_losing_visits(db):
+    canonical = add_location(db, "Bar A")
+    other = add_location(db, "Other", "other-id")
+    db.mydb.execute('DROP INDEX IF EXISTS "locations_place_id"')
+    duplicate = db.mydb.execute(
+        'INSERT INTO "locations" ("name", "google-place-id", "visited", '
+        '"address", "url", "lng", "lat") VALUES (?, ?, 1, ?, ?, 0, 0);',
+        ("Bar A alias", "place-a", "other address", "other URL"),
+    ).lastrowid
+    visit = add_leistungstag(db, "Bar A alias")
+    db.addUser(42, 100)
+    db.addUser(43, 101)
+    db.rateLocationKey(canonical, 42, 3)
+    db.rateLocationKey(duplicate, 42, 5)
+    db.rateLocationKey(duplicate, 43, 4)
+
+    db.mydb.close()
+    assert db.connect()
+
+    assert db.getLocationKey("Bar A alias") is None
+    assert db.getLocationKey("Bar A") == canonical
+    assert db.getLocationKey("Other") == other
+    assert db.getLocationInfo("Bar A")["visited"] == 1
+    assert (
+        db.mydb.execute(
+            'SELECT "location" FROM "leistungstag" WHERE "key" = ?',
+            (visit,),
+        ).fetchone()[0]
+        == canonical
+    )
+    assert db.getUserLocationRating("Bar A", 42) == {"rating": 3}
+    assert db.getUserLocationRating("Bar A", 43) == {"rating": 4}
+    assert not db.mydb.execute("PRAGMA foreign_key_check").fetchall()
+    with pytest.raises(sqlite3.IntegrityError):
+        db.mydb.execute(
+            'INSERT INTO "locations" ("name", "google-place-id", '
+            '"address", "url", "lng", "lat") VALUES (?, ?, ?, ?, 0, 0);',
+            ("Third alias", "place-a", "", ""),
+        )
+
+    for _ in range(2):
+        db.mydb.close()
+        assert db.connect()
+        assert len(db.getAllLocations()) == 2
+        assert db.getLocationKey("Bar A") == canonical
+
+
+def test_reopening_preserves_rows_without_a_place_id(db):
+    db.mydb.executemany(
+        'INSERT INTO "locations" ("name", "google-place-id", '
+        '"address", "url", "lng", "lat") VALUES (?, ?, ?, ?, 0, 0);',
+        (("Unknown A", "", "", ""), ("Unknown B", "", "", "")),
+    )
+    db.mydb.execute('DROP INDEX "locations_place_id"')
+    db.mydb.close()
+
+    assert db.connect()
+    assert len(db.getAllLocations()) == 2
+
+
+def test_legacy_nullable_place_ids_are_not_merged(db, monkeypatch, tmp_path):
+    # The shipped schema rejects NULL, but tolerate older imports which did not.
+    path = tmp_path / "legacy.sqlite"
+    schema = SCHEMA.read_text()
+    nullable = schema.replace(
+        '"google-place-id" TEXT    NOT NULL,',
+        '"google-place-id" TEXT,',
+    )
+    assert nullable != schema
+    with sqlite3.connect(path) as legacy:
+        legacy.executescript(nullable)
+        legacy.executemany(
+            'INSERT INTO "locations" ("name", "google-place-id", '
+            '"address", "url", "lng", "lat") VALUES (?, ?, ?, ?, 0, 0);',
+            (("Unknown A", None, "", ""), ("Unknown B", None, "", "")),
+        )
+
+    db.mydb.close()
+    monkeypatch.setattr(db, "path", lambda: path)
+    assert db.connect()
+    assert (
+        db.mydb.execute(
+            'SELECT COUNT(*) FROM "locations" WHERE "google-place-id" IS NULL',
+        ).fetchone()[0]
+        == 2
+    )
+
+
+def test_failed_location_merge_preserves_original_rows(db):
+    add_location(db)
+    db.mydb.execute('DROP INDEX "locations_place_id"')
+    alias = db.mydb.execute(
+        'INSERT INTO "locations" ("name", "google-place-id", '
+        '"address", "url", "lng", "lat") VALUES (?, ?, ?, ?, 0, 0);',
+        ("Alias", "place-a", "", ""),
+    ).lastrowid
+    visit = add_leistungstag(db, "Alias")
+    db.mydb.execute(
+        'CREATE TRIGGER stop_location_merge BEFORE DELETE ON "locations" '
+        "BEGIN SELECT RAISE(ABORT, 'fixture prevents removal'); END;",
+    )
+
+    with pytest.raises(
+        sqlite3.IntegrityError,
+        match="fixture prevents removal",
+    ):
+        db.ensure_unique_place_ids(db.mydb)
+
+    assert db.getLocationKey("Alias") == alias
+    assert (
+        db.mydb.execute(
+            'SELECT "location" FROM "leistungstag" WHERE "key" = ?',
+            (visit,),
+        ).fetchone()[0]
+        == alias
+    )
+    assert not db.mydb.execute("PRAGMA foreign_key_check").fetchall()
 
 
 def test_the_same_name_for_another_place_gets_a_suffix(db):

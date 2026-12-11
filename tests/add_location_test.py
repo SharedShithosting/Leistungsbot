@@ -104,6 +104,7 @@ def test_approving_writes_the_location(app, db, google):
 
 def test_duplicate_location_is_reported(app, db):
     db.addLocation.return_value = LeistungsReturnCodes.DB_DUPLICATE
+    db.getLocationNameByPlaceId.return_value = "Original Bar A"
     payloads = search(app)
     support.press(app, payloads[0])
     select = support.callback_payloads(support.last_markup(app))[-1]
@@ -111,7 +112,7 @@ def test_duplicate_location_is_reported(app, db):
     support.press(app, select)
 
     support.assert_no_dev_error(app)
-    support.assert_said(app, "Des isch scho drin, du deppata!")
+    support.assert_said(app, 'Des isch scho als "Original Bar A" drin')
 
 
 def test_rejecting_offers_the_other_candidates_again(app, db):

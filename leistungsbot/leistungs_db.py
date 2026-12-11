@@ -111,11 +111,69 @@ class LeistungsDB:
             self.mydb.execute("PRAGMA foreign_keys = ON;")
             self.mydb.execute("PRAGMA journal_mode = WAL;")
             self.mydb.executescript(SCHEMA.read_text())
+            self.ensure_unique_place_ids(self.mydb)
             return True
         except Exception as e:
             self.mydb = None
             logging.error("Error while opening the database: %s", e)
             return False
+
+    @staticmethod
+    def ensure_unique_place_ids(db: sqlite3.Connection) -> None:
+        """Keep the oldest location and merge its references before indexing."""
+        if db.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type = 'index' AND name = 'locations_place_id'",
+        ).fetchone():
+            return
+
+        # Missing identifiers cannot prove two old rows represent one place.
+        # Autocommit is on, so begin explicitly to make every merge and the
+        # new index one atomic change -- also for simultaneous reconnects.
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            groups = db.execute(
+                'SELECT "google-place-id", MIN("key"), MAX("visited") '
+                'FROM "locations" WHERE "google-place-id" <> ? '
+                'GROUP BY "google-place-id" HAVING COUNT(*) > 1',
+                ("",),
+            ).fetchall()
+            for place_id, keep, visited in groups:
+                aliases = (
+                    'SELECT "key" FROM "locations" '
+                    'WHERE "google-place-id" = ? AND "key" <> ?'
+                )
+                db.execute(
+                    f'UPDATE "leistungstag" SET "location" = ? '
+                    f'WHERE "location" IN ({aliases})',
+                    (keep, place_id, keep),
+                )
+                # Preserve the canonical rating when present; otherwise keep
+                # the earliest alias rating for each member (no timestamps).
+                db.execute(
+                    f'UPDATE "location_rating" SET "location" = ? WHERE "key" IN ('
+                    f'SELECT MIN("key") FROM "location_rating" '
+                    f'WHERE "location" IN ({aliases}) AND "member" NOT IN ('
+                    f'SELECT "member" FROM "location_rating" WHERE "location" = ?) '
+                    f'GROUP BY "member")',
+                    (keep, place_id, keep, keep),
+                )
+                db.execute(
+                    f'DELETE FROM "location_rating" WHERE "location" IN ({aliases})',
+                    (place_id, keep),
+                )
+                db.execute(
+                    'UPDATE "locations" SET "visited" = ? WHERE "key" = ?',
+                    (visited, keep),
+                )
+                db.execute(
+                    f'DELETE FROM "locations" WHERE "key" IN ({aliases})',
+                    (place_id, keep),
+                )
+            db.execute(
+                'CREATE UNIQUE INDEX IF NOT EXISTS "locations_place_id" '
+                """ON "locations" ("google-place-id") WHERE "google-place-id" <> ''""",
+            )
 
     def is_connected(self) -> bool:
         if self.mydb is None:
@@ -240,12 +298,13 @@ class LeistungsDB:
     # ─────────────────────────────── locations ──────────────────────────────
 
     def addLocation(self, place_id: str, name: str) -> LeistungsReturnCodes:
+        if self.getLocationNameByPlaceId(place_id) is not None:
+            return LeistungsReturnCodes.DB_DUPLICATE
         info = self.google.getPlaceInfo(place_id)
         cursor = self.cursor()
         retry = True
         orig_name = name
         cnt = 1
-        res = LeistungsReturnCodes.OK
         while retry:
             try:
                 cursor.execute(
@@ -268,14 +327,13 @@ class LeistungsDB:
                 )
                 retry = False
             except sqlite3.IntegrityError:
-                location = self.getLocationInfo(name)
-                if location and location.get("google-place-id") == place_id:
-                    retry = False
-                    res = LeistungsReturnCodes.DB_DUPLICATE
-                else:
-                    cnt += 1
-                    name = orig_name + str(cnt)
-        return res
+                if self.getLocationNameByPlaceId(place_id) is not None:
+                    return LeistungsReturnCodes.DB_DUPLICATE
+                if self.getLocationInfo(name) is None:
+                    raise
+                cnt += 1
+                name = orig_name + str(cnt)
+        return LeistungsReturnCodes.OK
 
     def removeLocation(self, key):
         cursor = self.cursor()
@@ -291,6 +349,17 @@ class LeistungsDB:
         cursor.execute(
             'SELECT "key" FROM "locations" WHERE "name" = ?;',
             (location_name,),
+        )
+        return self.convert(cursor.fetchone(), True)
+
+    def getLocationNameByPlaceId(self, place_id: str) -> str | None:
+        if not place_id:
+            return None
+        cursor = self.cursor()
+        cursor.execute(
+            'SELECT "name" FROM "locations" '
+            """WHERE "google-place-id" = ? AND "google-place-id" <> '' LIMIT 1;""",
+            (place_id,),
         )
         return self.convert(cursor.fetchone(), True)
 
