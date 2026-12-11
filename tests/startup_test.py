@@ -13,6 +13,10 @@ reaching telegram.
 
 from __future__ import annotations
 
+import runpy
+import sys
+from importlib import import_module
+from importlib.metadata import distribution
 from unittest.mock import MagicMock
 
 import pytest
@@ -37,6 +41,39 @@ def run_main(monkeypatch, *argv):
 
 
 # --- main ---------------------------------------------------------------
+
+
+def test_importing_the_module_entry_point_does_not_start_the_bot(monkeypatch):
+    start = MagicMock()
+    monkeypatch.setattr(Bot, "main", start)
+    monkeypatch.delitem(sys.modules, "leistungsbot.__main__", raising=False)
+
+    import_module("leistungsbot.__main__")
+
+    start.assert_not_called()
+
+
+def test_module_entry_point_still_starts_the_bot(monkeypatch):
+    start = MagicMock()
+    monkeypatch.setattr(Bot, "main", start)
+    monkeypatch.delitem(sys.modules, "leistungsbot.__main__", raising=False)
+
+    runpy.run_module("leistungsbot.__main__", run_name="__main__")
+
+    start.assert_called_once_with()
+
+
+def test_the_installed_console_script_resolves_to_bot_main(monkeypatch):
+    start = MagicMock()
+    monkeypatch.setattr(Bot, "main", start)
+    monkeypatch.delitem(sys.modules, "leistungsbot.__main__", raising=False)
+    entries = distribution("leistungsbot").entry_points.select(
+        group="console_scripts", name="leistungsbot"
+    )
+    entry = next(iter(entries))
+
+    assert entry.load() is start
+    start.assert_not_called()
 
 
 def test_main_publishes_the_commands_before_polling(monkeypatch, started):

@@ -6,6 +6,7 @@
 # #############################################################################
 from __future__ import annotations
 
-from leistungsbot.Bot import main as Bot
+if __name__ == "__main__":
+    from leistungsbot.Bot import main
 
-Bot()
+    main()
