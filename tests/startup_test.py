@@ -68,7 +68,8 @@ def test_the_installed_console_script_resolves_to_bot_main(monkeypatch):
     monkeypatch.setattr(Bot, "main", start)
     monkeypatch.delitem(sys.modules, "leistungsbot.__main__", raising=False)
     entries = distribution("leistungsbot").entry_points.select(
-        group="console_scripts", name="leistungsbot"
+        group="console_scripts",
+        name="leistungsbot",
     )
     entry = next(iter(entries))
 
