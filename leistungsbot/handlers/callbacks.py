@@ -123,13 +123,17 @@ class CallbackHandlers:
                             ),
                         )
                 else:
-                    res = self.helper.add_location(val[0], val[1])
+                    res, name = self.helper.add_location(val[0], val[1])
                     # add_location consumed the scratch file
                     self.forget_scratch(call, val[0])
                     if res == LeistungsReturnCodes.DB_DUPLICATE:
                         self.bot.send_message(
                             call.message.chat.id,
-                            "Des isch scho drin, du deppata!",
+                            (
+                                f'Des isch scho als "{name}" drin.'
+                                if name
+                                else "Des isch scho drin."
+                            ),
                         )
             elif cmd == "cancel":
                 # call.from_user, not call.message.from_user: the message

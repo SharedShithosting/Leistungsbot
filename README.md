@@ -94,6 +94,15 @@ looked for in the platform's usual place. A handful of the keys have command
 line flags as well, `python -m leistungsbot --help` lists them.
 
 
+### Existing location records
+
+Back up the SQLite database before the first start after upgrading. On that
+start, locations with the same non-empty Google place ID are consolidated into
+the oldest location record. Visits and ratings move with them; if a member
+rated both, the original location's rating wins. Empty IDs are left alone.
+New aliases for a place already on the list show its original name instead
+of creating another entry.
+
 ## Development
 
 ```bash
