@@ -117,7 +117,14 @@ RATE_LOCATION = Command("rate_location", "Rate the most recent location")
 # --- maintenance -------------------------------------------------------
 BACKUP = Command("backup", "Send a copy of the database", Access.ADMIN)
 BOTLOGS = Command("botlogs", "Send the log file", Access.OWNER)
-SHOW_IDS = Command("showIds", "Send the list of joined groups", Access.OWNER)
+# telegram only takes lowercase names, and turns down the whole list a wrong
+# one is in - so the original spelling stays as an alias
+SHOW_IDS = Command(
+    "show_ids",
+    "Send the list of joined groups",
+    Access.OWNER,
+    aliases=("showIds",),
+)
 STATS = Command(
     "stats",
     "Show the groups I am a member of",

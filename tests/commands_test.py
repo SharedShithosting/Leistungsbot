@@ -14,7 +14,14 @@ quietly dropping out of /help.
 
 from __future__ import annotations
 
+import json
+import re
+
+import pytest
+import telebot
+
 from leistungsbot import Commands
+from leistungsbot import leistungs_config as lc
 from tests import support
 
 
@@ -134,17 +141,190 @@ def test_a_stranger_stays_public_when_telegram_cannot_be_asked(app):
 # --- the menu telegram gets --------------------------------------------
 
 
-def test_publish_commands_sends_only_the_public_ones(app):
+def menus(app) -> dict[tuple[str, str | None], list[str]]:
+    """The published command names, per ``(scope type, chat id)``.
+
+    Read off what the scope serialises to, which is what telegram gets.
+    """
+    found = {}
+    for call in app.bot.set_my_commands.call_args_list:
+        scope = call.kwargs.get("scope")
+        raw = json.loads(scope.to_json()) if scope else {"type": "default"}
+        key = (raw["type"], str(raw["chat_id"]) if "chat_id" in raw else None)
+        found[key] = [c.command for c in call.args[0]]
+    return found
+
+
+def names_for(access: Commands.Access) -> list[str]:
+    return [c.command for c in Commands.visible_to(access)]
+
+
+def chat_admin(user_id: int, username: str, is_bot: bool = False):
+    return telebot.types.ChatMemberAdministrator(
+        user=telebot.types.User(
+            id=user_id,
+            is_bot=is_bot,
+            first_name="Test",
+            username=username,
+        ),
+        status="administrator",
+        can_be_edited=False,
+        is_anonymous=False,
+        can_manage_chat=True,
+        can_delete_messages=True,
+        can_manage_video_chats=True,
+        can_restrict_members=True,
+        can_promote_members=False,
+        can_change_info=True,
+        can_invite_users=True,
+        can_post_stories=False,
+        can_edit_stories=False,
+        can_delete_stories=False,
+    )
+
+
+DEFAULT = ("default", None)
+LEISTUNGSCHAT_ADMINS = ("chat_administrators", str(support.LEISTUNGSCHAT_ID))
+ADMIN_GROUP = ("chat", str(support.LEISTUNGSADMIN_ID))
+
+
+def test_every_command_name_is_one_telegram_accepts():
+    # one bad name and telegram rejects the whole list it is in
+    for command in Commands.ALL:
+        assert re.fullmatch(r"[a-z0-9_]{1,32}", command.command)
+
+
+def test_everybody_gets_only_the_public_commands(app):
     app.publish_commands()
+    assert menus(app)[DEFAULT] == names_for(Commands.Access.PUBLIC)
 
-    published = app.bot.set_my_commands.call_args.args[0]
-    names = [c.command for c in published]
 
-    assert "help" in names
-    assert "purge" not in names
-    assert "botlogs" not in names
+def test_admins_of_the_leistungschat_get_the_admin_commands_there(app):
+    app.publish_commands()
+    assert menus(app)[LEISTUNGSCHAT_ADMINS] == names_for(Commands.Access.ADMIN)
+
+
+def test_the_admin_group_gets_the_admin_commands(app):
+    app.publish_commands()
+    assert menus(app)[ADMIN_GROUP] == names_for(Commands.Access.ADMIN)
+
+
+def test_an_admin_group_that_is_the_leistungschat_stays_public(
+    app,
+    monkeypatch,
+):
+    """A chat wide menu there would show the admin commands to everybody."""
+    monkeypatch.setitem(
+        lc.config,
+        "leistungsadmin_id",
+        str(support.LEISTUNGSCHAT_ID),
+    )
+    app.publish_commands()
+    assert [key for key in menus(app) if key[0] == "chat"] == []
+    assert LEISTUNGSCHAT_ADMINS in menus(app)
+
+
+def test_an_admin_gets_the_admin_commands_in_private(app):
+    app.bot.get_chat_administrators.return_value = [chat_admin(77, STRANGER)]
+    app.publish_commands()
+    app.bot.get_chat_administrators.assert_called_once_with(
+        lc.config["leistungschat_id"],
+    )
+    assert menus(app)[("chat", "77")] == names_for(Commands.Access.ADMIN)
+
+
+def test_an_owner_gets_everything_in_private(app):
+    app.bot.get_chat_administrators.return_value = [
+        chat_admin(42, support.ADMIN_USERNAME),
+    ]
+    app.publish_commands()
+    assert menus(app)[("chat", "42")] == names_for(Commands.Access.OWNER)
+
+
+def test_bots_among_the_admins_get_no_menu(app):
+    app.bot.get_chat_administrators.return_value = [
+        chat_admin(support.BOT_USER_ID, support.BOT_USERNAME, is_bot=True),
+    ]
+    app.publish_commands()
+    assert ("chat", str(support.BOT_USER_ID)) not in menus(app)
+
+
+def test_one_unreachable_admin_does_not_cost_the_others_their_menu(app):
+    """Telegram has no private chat with somebody who never wrote the bot."""
+    app.bot.get_chat_administrators.return_value = [
+        chat_admin(77, "never_started"),
+        chat_admin(78, STRANGER),
+    ]
+    reached = []
+
+    def publish(commands, scope=None):
+        if scope is not None and scope.chat_id == 77:
+            raise RuntimeError("chat not found")
+        reached.append(scope.chat_id if scope else None)
+
+    app.bot.set_my_commands.side_effect = publish
+    app.publish_commands()
+    assert 78 in reached
 
 
 def test_publish_commands_survives_a_failing_api(app):
     app.bot.set_my_commands.side_effect = RuntimeError("telegram said no")
+    app.bot.get_chat_administrators.side_effect = RuntimeError("nor this")
     app.publish_commands()  # must not raise
+
+
+# --- keeping a private menu current ------------------------------------
+#
+# The startup pass cannot reach an admin who has not opened a chat with the
+# bot yet, and does not hear about anybody promoted or demoted later.
+
+
+@pytest.mark.parametrize("command", ["/start", "/help"])
+def test_writing_the_bot_in_private_brings_the_admin_menu(app, command):
+    support.send_command(
+        app,
+        command,
+        user_id=77,
+        chat_id=77,
+        chat_type="private",
+        username=STRANGER,
+    )
+    assert menus(app) == {
+        ("chat", "77"): names_for(Commands.Access.ADMIN),
+    }
+
+
+def test_a_demoted_admin_loses_the_private_menu(pleb):
+    support.send_command(
+        pleb,
+        "/help",
+        chat_id=support.ADMIN_USER_ID,
+        chat_type="private",
+        username=STRANGER,
+    )
+    pleb.bot.set_my_commands.assert_not_called()
+    scope = pleb.bot.delete_my_commands.call_args.kwargs["scope"]
+    assert json.loads(scope.to_json()) == {
+        "type": "chat",
+        "chat_id": support.ADMIN_USER_ID,
+    }
+
+
+def test_help_in_a_group_leaves_the_menu_alone(app):
+    support.send_command(app, "/help", username=STRANGER)
+    app.bot.set_my_commands.assert_not_called()
+    app.bot.delete_my_commands.assert_not_called()
+
+
+def test_the_menu_is_kept_when_telegram_cannot_be_asked(app):
+    """Not knowing is no reason to take an admin's menu away."""
+    app.bot.get_chat_member.side_effect = RuntimeError("timeout")
+    support.send_command(
+        app,
+        "/help",
+        chat_type="private",
+        username=STRANGER,
+    )
+    app.bot.set_my_commands.assert_not_called()
+    app.bot.delete_my_commands.assert_not_called()
+    support.assert_said(app, "/alive")

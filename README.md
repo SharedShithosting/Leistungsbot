@@ -44,7 +44,11 @@ copy of the database to the backup chat on sunday morning.
 `/help` lists the commands the sender is actually allowed to run: public,
 admin of the leistungschat, or one of the `usernames` from the config.
 `leistungsbot/Commands.py` is where that list lives, and it is the same list
-telegram is given for its command menu.
+telegram is given for its command menu. The admin commands are only in the
+menu of admins: in the leistungschat, in the admin group, and in their
+private chat with the bot. Somebody who became an admin, or stopped being
+one, while the bot was running gets the right private menu by sending it
+`/start` or `/help`.
 
 
 ## Running it

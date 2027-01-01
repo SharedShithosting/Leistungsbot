@@ -53,6 +53,8 @@ _API_METHODS = {
     "get_chat_member",
     "get_me",
     "set_my_commands",
+    "delete_my_commands",
+    "get_chat_administrators",
 }
 
 SNAPSHOT = b"SQLite format 3\x00-- test snapshot"
@@ -264,6 +266,7 @@ def app(monkeypatch, db, google, tmp_path):
         )
 
     lb.bot.get_chat_member.side_effect = chat_member
+    lb.bot.get_chat_administrators.return_value = []
 
     lb.db = db
     lb.google = google
