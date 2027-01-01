@@ -31,6 +31,7 @@ from enum import auto
 from pathlib import Path
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot.db_applications import ApplicationTables
 from leistungsbot.db_locations import VISITED
 from leistungsbot.db_locations import LocationTables
 from leistungsbot.db_members import CAME
@@ -80,7 +81,7 @@ class Change(Enum):
     REMOVED = auto()
 
 
-class LeistungsDB(MemberTables, LocationTables):
+class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
     def __init__(self):
         self.google = Places()
         self.connections = threading.local()

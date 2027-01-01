@@ -71,6 +71,7 @@ CANCEL = Command(
     "Cancel current conversation",
 )
 KONTAKT = Command("kontakt", "Write a message to the admins")
+BEITRETEN = Command("beitreten", "Apply to become a member")
 SENDNUDES = Command("sendnudes", "😈")
 MESSAGE = Command("message", "Send custom message", Access.ADMIN)
 
@@ -142,6 +143,11 @@ MITGLIED = Command(
     "Add the author of the message you reply to as a member",
     Access.ADMIN,
 )
+ANTRAEGE = Command(
+    "antraege",
+    "Post the open membership applications again",
+    Access.ADMIN,
+)
 ADMINLOG = Command("adminlog", "Show who did what", Access.ADMIN)
 
 # --- locations ---------------------------------------------------------
@@ -180,6 +186,7 @@ ALL: tuple[Command, ...] = (
     VERSION,
     CANCEL,
     KONTAKT,
+    BEITRETEN,
     SENDNUDES,
     MESSAGE,
     LEISTUNGSPOLL,
@@ -201,6 +208,7 @@ ALL: tuple[Command, ...] = (
     SET_VORSTAND,
     MITGLIEDER,
     MITGLIED,
+    ANTRAEGE,
     ADD_LOCATION,
     REMOVE_LOCATION,
     SHOW_LOCATIONS,

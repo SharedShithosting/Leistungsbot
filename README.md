@@ -97,6 +97,22 @@ passes the next message on to the admin group, at most three per person and
 hour. `https://t.me/<bot>?start=kontakt` starts that directly, and is what the
 website links to.
 
+`/beitreten`, also in a private chat, is how somebody applies to become a
+member; `https://t.me/<bot>?start=beitreten` starts it directly. The
+application is posted in the admin group, where the admins of the leistungschat
+vote on it. It takes more than half of all of them, bots not counted, and it is
+turned down once that is out of reach. `/antraege` posts the undecided ones
+again. Applications, votes and outcomes are kept in the tables `applications`
+and `application_votes`.
+
+A bot cannot add anybody to a group, so an approved applicant gets a link to
+ask for admission, and the bot lets them in when they do. It works for nobody
+else. They are listed in `/mitglieder` once they are in. Whoever was turned
+down can apply again after 30 days, and an approval nobody used ends after the
+same time. For this the bot has to be an admin of the leistungschat with the
+right to invite users, and with the right to ban users to let somebody back in
+who was removed.
+
 What the admins do is written down, `/adminlog` shows the latest entries.
 
 

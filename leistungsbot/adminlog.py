@@ -35,12 +35,14 @@ LOGGED = frozenset(
 )
 
 #: Admin commands that change nothing
-READ_ONLY = frozenset({"adminlog"})
+READ_ONLY = frozenset({"adminlog", "antraege"})
 
 #: The two actions without a command of their own: the button under the
 #: reservation message, and publishing what the nomination decided
 RESERVED = "reserviert"
 JAHRESLEISTUNGSTAG = "jahresleistungstag"
+#: The vote that decided about an application
+BEITRITT = "beitritt"
 
 
 def describe(entry: dict, dateformat: str) -> str:

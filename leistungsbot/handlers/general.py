@@ -74,8 +74,10 @@ class GeneralHandlers:
 
     def start(self, message):
         try:
-            if self.rate_from_link(message) or self.contact_from_link(
-                message,
+            if (
+                self.rate_from_link(message)
+                or self.contact_from_link(message)
+                or self.application_from_link(message)
             ):
                 return
         except Exception as error:

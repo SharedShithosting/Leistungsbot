@@ -43,6 +43,7 @@ class LeistungsState(StatesGroup):
     switcherooLeistungstagNumber = State()
     switcherooAlternateLocation = State()
     contactMessage = State()
+    applicationMessage = State()
 
 
 @dataclass

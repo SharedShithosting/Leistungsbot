@@ -25,6 +25,7 @@ from leistungsbot.BotHelper import Helper
 from leistungsbot.BotScheduler import Scheduler
 from leistungsbot.handlers.admin import AdminHandlers
 from leistungsbot.handlers.attendance import AttendanceHandlers
+from leistungsbot.handlers.beitritt import BeitrittHandlers
 from leistungsbot.handlers.callbacks import CallbackHandlers
 from leistungsbot.handlers.general import GeneralHandlers
 from leistungsbot.handlers.history import HistoryHandlers
@@ -51,6 +52,20 @@ state_storage = StateMemoryStorage()  # you can init here another storage
 logger = telebot.logger
 telebot.logger.setLevel(logging.DEBUG)  # Outputs debug messages to console.
 
+#: What people send when they were asked for a message
+NOT_TEXT = (
+    "photo",
+    "document",
+    "voice",
+    "audio",
+    "video",
+    "video_note",
+    "animation",
+    "sticker",
+    "location",
+    "contact",
+)
+
 
 class LeistungsBot(
     GeneralHandlers,
@@ -64,6 +79,7 @@ class LeistungsBot(
     VereinHandlers,
     JahresHandlers,
     KontaktHandlers,
+    BeitrittHandlers,
     AdminHandlers,
     CallbackHandlers,
 ):
@@ -109,9 +125,11 @@ class LeistungsBot(
         ("set_vorstand", {"commands": Commands.SET_VORSTAND.names}),
         ("members", {"commands": Commands.MITGLIEDER.names}),
         ("add_member", {"commands": Commands.MITGLIED.names}),
+        ("applications", {"commands": Commands.ANTRAEGE.names}),
         ("admin_log", {"commands": Commands.ADMINLOG.names}),
         ("rate_location_handler", {"commands": Commands.RATE_LOCATION.names}),
         ("kontakt", {"commands": Commands.KONTAKT.names}),
+        ("beitreten", {"commands": Commands.BEITRETEN.names}),
         ("show_locations", {"commands": Commands.SHOW_LOCATIONS.names}),
         ("message_command", {"commands": Commands.MESSAGE.names}),
         # No state filter, on purpose. `state="*"` reads as "in any state",
@@ -146,18 +164,18 @@ class LeistungsBot(
             "contact_without_text",
             {
                 "state": LeistungsState.contactMessage,
-                "content_types": [
-                    "photo",
-                    "document",
-                    "voice",
-                    "audio",
-                    "video",
-                    "video_note",
-                    "animation",
-                    "sticker",
-                    "location",
-                    "contact",
-                ],
+                "content_types": NOT_TEXT,
+            },
+        ),
+        (
+            "application_message",
+            {"state": LeistungsState.applicationMessage},
+        ),
+        (
+            "contact_without_text",
+            {
+                "state": LeistungsState.applicationMessage,
+                "content_types": NOT_TEXT,
             },
         ),
         (
@@ -272,6 +290,8 @@ class LeistungsBot(
             self.unhandled_callback,
             func=None,
         )
+
+        bot.register_chat_join_request_handler(self.join_request)
 
         # Not `register_poll_answer_handler`: that hands every vote to a pool
         # of threads, and a vote carries nothing that says which one came

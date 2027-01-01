@@ -1,0 +1,408 @@
+# #############################################################################
+#  "THE BEER-WARE LICENSE" (Revision 42):                                     #
+#  @eckphi wrote this file. As long as you retain this notice you             #
+#  can do whatever you want with this stuff. If we meet some day, and you think
+#  this stuff is worth it, you can buy me a beer in return Poul-Henning Kamp  #
+# #############################################################################
+"""Becoming a member: the application, the vote of the admins, the way in.
+
+A bot cannot put anybody into a group. An approved applicant gets a link
+instead, and that link only leads to a request to join, which the bot accepts
+from them and from nobody else. So it does not matter who else gets hold of
+the link.
+"""
+
+from __future__ import annotations
+
+import html
+import logging
+import threading
+from datetime import datetime
+from datetime import timedelta
+
+from telebot.apihelper import ApiTelegramException
+from telebot.types import LinkPreviewOptions
+
+from leistungsbot import adminlog
+from leistungsbot import leistungs_config as lc
+from leistungsbot import mentions
+from leistungsbot.db_applications import Status
+from leistungsbot.states import LeistungsState
+
+#: How long an application may be. Has to fit into one message, together
+#: with who voted for what.
+MAX_LENGTH = 1000
+#: How long a rejected applicant has to wait, and an approval is good for
+PAUSE = timedelta(days=30)
+LINK_VALID = timedelta(days=7)
+
+#: Two admins may press at the same moment. One after the other, so that the
+#: message in the admin group ends up showing the later state.
+VOTING = threading.Lock()
+
+
+class BeitrittHandlers:
+    # ───────────────────────────── the applicant ────────────────────────────
+
+    def beitreten(self, message):
+        try:
+            if message.chat.type != "private":
+                self.bot.reply_to(
+                    message,
+                    "Des geht nur privat, schreib mir direkt.",
+                )
+                return
+            self.start_application(message)
+        except Exception as error:
+            self.helper.report_error(message, error)
+
+    def application_from_link(self, message) -> bool:
+        """! Handles `/start beitreten`, for a link on a website"""
+        if (
+            message.chat.type != "private"
+            or message.text.strip() != "/start beitreten"
+        ):
+            return False
+        self.start_application(message)
+        return True
+
+    def start_application(self, message) -> None:
+        if not self.may_apply(message):
+            return
+        self.bot.send_message(
+            message.chat.id,
+            "Servas! Du wüst zum Leistungstag dazua? Schreib mir in ana "
+            "Nachricht, wer du bist und wer di kennt. De Admins sehn des "
+            "und dein Telegram-Namen und stimmen daun ob. "
+            "Mit /cancel losst as bleibn.",
+        )
+        self.bot.set_state(
+            message.from_user.id,
+            LeistungsState.applicationMessage,
+            message.chat.id,
+        )
+
+    def may_apply(self, message) -> bool:
+        """! Whether somebody can apply right now, and tells them if not"""
+        user_id = message.from_user.id
+        last = self.helper.db.getLastApplication(user_id)
+        if self.helper.in_the_leistungschat(user_id):
+            if last and last["status"] is Status.APPROVED:
+                self.helper.db.applicantJoined(last)
+            answer = "Du bist eh scho dabei!"
+        elif last is None or last["status"] is Status.JOINED:
+            return True
+        elif last["status"] is Status.OPEN:
+            answer = (
+                "Dei Antrag liegt scho bei de Admins. "
+                "I meld mi, sobald s' obgstimmt hom."
+            )
+        elif datetime.now() - last["decided"] > PAUSE:
+            return True
+        elif last["status"] is Status.APPROVED:
+            self.send_invitation(last)
+            return False
+        else:
+            again = (last["decided"] + PAUSE).strftime(self.helper.dateformat)
+            answer = (
+                "De Admins hom erst vor Kurzem Na gsogt. "
+                f"Noch dem {again} kannst as nuamoi probiern."
+            )
+        self.bot.send_message(message.chat.id, answer)
+        return False
+
+    def application_message(self, message):
+        try:
+            if len(message.text) > MAX_LENGTH:
+                self.bot.send_message(
+                    message.chat.id,
+                    f"Des is z'lang, mehr ois {MAX_LENGTH} Zeichen lest "
+                    "kana. Probiers nuamoi kürzer.",
+                )
+                return
+            self.bot.delete_state(message.from_user.id, message.chat.id)
+            if not self.may_apply(message):
+                return
+            user = message.from_user
+            key = self.helper.db.addApplication(
+                user.id,
+                user.full_name,
+                user.username,
+                message.text,
+            )
+            try:
+                self.post_application(key)
+            except Exception:
+                # nobody could vote on it, and it would block the next one
+                self.helper.db.removeApplication(key)
+                raise
+            self.bot.send_message(
+                message.chat.id,
+                "Danke, dei Antrag is bei de Admins! "
+                "I meld mi, sobald s' obgstimmt hom.",
+            )
+        except Exception as error:
+            self.helper.report_error(message, error)
+
+    def send_invitation(self, application: dict) -> None:
+        """! Sends an approved applicant their way into the leistungschat"""
+        link = self.bot.create_chat_invite_link(
+            lc.config["leistungschat_id"],
+            name=f"Antrag {application['key']}",
+            # telebot would send a datetime as a fraction, telegram takes
+            # whole seconds
+            expire_date=int((datetime.now() + LINK_VALID).timestamp()),
+            creates_join_request=True,
+        )
+        self.bot.send_message(
+            application["user_id"],
+            "Gratuliere, de Admins hom di aufgnommen! 🍻\n"
+            f"Do gehts eine: {link.invite_link}\n"
+            "Druck auf „Beitritt anfragen“, i loss di daun glei eine. Da "
+            f"Link geht {LINK_VALID.days} Tog und nur für di, mit "
+            "/beitreten kriagst an neichn.",
+        )
+
+    def join_request(self, request) -> None:
+        """! Lets approved applicants in
+
+        Everybody else's request stays as it is: the admins may have links
+        of their own.
+        """
+        try:
+            if str(request.chat.id) != str(lc.config["leistungschat_id"]):
+                return
+            user = request.from_user
+            application = self.helper.db.getLastApplication(user.id)
+            if (
+                application is None
+                or application["status"] is not Status.APPROVED
+                or datetime.now() - application["decided"] > PAUSE
+            ):
+                return
+            try:
+                self.bot.approve_chat_join_request(request.chat.id, user.id)
+            except ApiTelegramException:
+                # an admin was faster
+                if not self.helper.in_the_leistungschat(user.id):
+                    raise
+            self.helper.db.applicantJoined(application)
+        except Exception as error:
+            logging.exception("could not let somebody in")
+            self.tell_the_admins(
+                f"{mentions.mention(self.applicant(request.from_user))} wü "
+                "eine, oba i kaun de Anfrage ned annehma. Bitte mochts des "
+                "söba, im Leistungschat unter de Beitrittsanfragen.",
+            )
+            self.tell_the_devs(error)
+
+    # ────────────────────────────── the admins ──────────────────────────────
+
+    def applications(self, message):
+        """! Posts the open applications once more"""
+        try:
+            if self.refused(message):
+                return
+            still_open = self.helper.db.getOpenApplications()
+            for application in still_open:
+                self.post_application(application["key"])
+            self.bot.reply_to(
+                message,
+                (
+                    f"Offene Anträge in da Admin-Gruppn: {len(still_open)}"
+                    if still_open
+                    else "Es gibt kane offenen Anträge."
+                ),
+            )
+        except Exception as error:
+            self.helper.report_error(message, error)
+
+    def post_application(self, key: int) -> None:
+        application = self.helper.db.getApplication(key)
+        self.bot.send_message(
+            lc.config["leistungsadmin_id"],
+            self.application_text(application, self.chat_admins()),
+            parse_mode=mentions.PARSE_MODE,
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
+            reply_markup=self.application_buttons(key),
+        )
+
+    def application_buttons(self, key: int):
+        return self.helper.buttons(
+            [
+                ("✅ Aufnehmen", {"🍻apply": [key, 1]}),
+                ("❌ Ablehnen", {"🍻apply": [key, 0]}),
+            ],
+        )
+
+    def chat_admins(self) -> set[int]:
+        """! Who has a vote: the human admins of the leistungschat"""
+        admins = self.bot.get_chat_administrators(
+            lc.config["leistungschat_id"],
+        )
+        return {a.user.id for a in admins if not a.user.is_bot}
+
+    def votes_that_count(self, key: int, admins: set[int]) -> list[dict]:
+        """! Without those of people who are no longer an admin"""
+        return [
+            vote
+            for vote in self.helper.db.getApplicationVotes(key)
+            if vote["user_id"] in admins
+        ]
+
+    def applicant(self, user) -> dict:
+        return {"user_id": user.id, "name": user.full_name}
+
+    def application_text(self, application: dict, admins: set[int]) -> str:
+        """! What the admin group sees, as HTML"""
+        handle = (
+            f"@{application['username']}"
+            if application["username"]
+            else application["user_id"]
+        )
+        lines = [
+            f"🙋 {mentions.mention(application)} ({handle}) mecht Mitglied "
+            "werdn:",
+            "",
+            html.escape(application["text"]),
+            "",
+        ]
+        votes = self.votes_that_count(application["key"], admins)
+        for label, approve in (("✅ Dafia", True), ("❌ Dagegn", False)):
+            names = [v["name"] for v in votes if v["approve"] is approve]
+            lines.append(
+                f"{label} ({len(names)}): "
+                f"{html.escape(', '.join(names)) or 'nu neamd'}",
+            )
+        lines.append("")
+        if application["status"] is Status.OPEN:
+            lines.append(
+                f"Für de Aufnahme brauchts {majority(len(admins))} vo "
+                f"{len(admins)} Admins.",
+            )
+        elif application["status"] is Status.REJECTED:
+            lines.append("Des is obglehnt.")
+        else:
+            lines.append("Des is angnommen! 🍻")
+        return "\n".join(lines)
+
+    def press_apply(self, call, val) -> bool:
+        key, approve = val
+        with VOTING:
+            admins = self.chat_admins()
+            application = self.helper.db.getApplication(key)
+            if application is None:
+                # telegram took the message after all, see
+                # `application_message`
+                self.bot.reply_to(call.message, "Den Antrag gibts nimma.")
+                return False
+            if application["status"] is Status.OPEN:
+                self.helper.db.voteOnApplication(
+                    key,
+                    call.from_user.id,
+                    call.from_user.full_name,
+                    bool(approve),
+                )
+                status = self.outcome(key, admins)
+                if status and self.helper.db.decideApplication(key, status):
+                    application = self.helper.db.getApplication(key)
+                    # before the edit: that one may fail, and nobody gets
+                    # to decide a second time
+                    self.announce_decision(call, application)
+            # There may be a second message about it, see /antraege. On that
+            # one the buttons go once somebody presses them.
+            still_open = application["status"] is Status.OPEN
+            with self.helper.unchanged_is_fine():
+                self.bot.edit_message_text(
+                    self.application_text(application, admins),
+                    call.message.chat.id,
+                    call.message.message_id,
+                    parse_mode=mentions.PARSE_MODE,
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
+                    reply_markup=(
+                        self.application_buttons(key) if still_open else None
+                    ),
+                )
+        return True
+
+    def outcome(self, key: int, admins: set[int]) -> Status | None:
+        """! What the votes add up to, `None` while it is still undecided
+
+        More than half of all admins, not of those who voted. It is turned
+        down as soon as the others can no longer bring that together.
+        """
+        votes = self.votes_that_count(key, admins)
+        in_favour = sum(vote["approve"] for vote in votes)
+        against = len(votes) - in_favour
+        if in_favour >= majority(len(admins)):
+            return Status.APPROVED
+        if len(admins) - against < majority(len(admins)):
+            return Status.REJECTED
+        return None
+
+    def announce_decision(self, call, application: dict) -> None:
+        approved = application["status"] is Status.APPROVED
+        self.helper.log_action(
+            call.from_user,
+            adminlog.BEITRITT,
+            applicant=application["name"],
+            approved=approved,
+        )
+        try:
+            if approved:
+                self.lift_ban(application["user_id"])
+                self.send_invitation(application)
+            else:
+                self.bot.send_message(
+                    application["user_id"],
+                    "De Admins hom üba dein Antrag obgstimmt, leida is es "
+                    "desmoi nix worn.",
+                )
+        except Exception as error:
+            logging.exception("could not tell an applicant")
+            hint = (
+                "I brauch im Leistungschat des Recht, Nutzer einzuladen. "
+                "Waunn i des hob, kriagt de Person mit /beitreten an Link "
+                "vo mir."
+                if approved
+                else "Bitte sogts es da Person söba."
+            )
+            self.tell_the_admins(
+                f"I hob {mentions.mention(application)} ned Bescheid gem "
+                f"kennan. {hint}",
+            )
+            self.tell_the_devs(error)
+
+    def lift_ban(self, user_id: int) -> None:
+        """! Somebody who was removed once could not use the link"""
+        if self.helper.is_banned(user_id):
+            self.bot.unban_chat_member(
+                lc.config["leistungschat_id"],
+                user_id,
+                only_if_banned=True,
+            )
+
+    def tell_the_admins(self, text: str) -> None:
+        """! @param text As HTML. Never raises, this is for reporting."""
+        try:
+            self.bot.send_message(
+                lc.config["leistungsadmin_id"],
+                text,
+                parse_mode=mentions.PARSE_MODE,
+            )
+        except Exception:
+            logging.exception("could not tell the admins")
+
+    def tell_the_devs(self, error: Exception) -> None:
+        try:
+            self.bot.send_message(
+                lc.config["chat_id"],
+                f"Hi Devs!!\nHandle This Error plox\n{error}",
+            )
+        except Exception:
+            logging.exception("could not tell the devs")
+
+
+def majority(admins: int) -> int:
+    """! How many it takes to be more than half"""
+    return admins // 2 + 1

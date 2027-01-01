@@ -125,6 +125,33 @@ CREATE TABLE IF NOT EXISTS "roles" (
   "until"  DATE
 );
 
+-- People who want to become a member. They only get a row in `members` once
+-- they are in the leistungschat. "status" is a
+-- leistungsbot.db_applications.Status.
+CREATE TABLE IF NOT EXISTS "applications" (
+  "key"      INTEGER   PRIMARY KEY AUTOINCREMENT,
+  "user_id"  INTEGER   NOT NULL,
+  "name"     TEXT      NOT NULL,
+  "username" TEXT,
+  "text"     TEXT      NOT NULL,
+  "status"   TEXT      NOT NULL,
+  "created"  TIMESTAMP NOT NULL,
+  "decided"  TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "applications_open"
+  ON "applications" ("user_id") WHERE "status" = 'open';
+
+CREATE TABLE IF NOT EXISTS "application_votes" (
+  "application" INTEGER   NOT NULL REFERENCES "applications" ("key"),
+  -- the admin, who need not be in `members`
+  "user_id"     INTEGER   NOT NULL,
+  "name"        TEXT      NOT NULL,
+  "approve"     INTEGER   NOT NULL,
+  "at"          TIMESTAMP NOT NULL,
+  PRIMARY KEY ("application", "user_id")
+);
+
 -- No foreign keys, on purpose: an entry outlives what it is about.
 CREATE TABLE IF NOT EXISTS "admin_log" (
   "key"          INTEGER   PRIMARY KEY AUTOINCREMENT,

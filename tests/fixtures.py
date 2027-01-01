@@ -55,6 +55,9 @@ _API_METHODS = {
     "set_my_commands",
     "delete_my_commands",
     "get_chat_administrators",
+    "create_chat_invite_link",
+    "approve_chat_join_request",
+    "unban_chat_member",
 }
 
 SNAPSHOT = b"SQLite format 3\x00-- test snapshot"
@@ -267,10 +270,14 @@ def app(monkeypatch, db, google, tmp_path):
     plebs: set[int] = set()
     # And who is not in it at all.
     strangers: set[int] = set()
+    # Or was thrown out.
+    banned: set[int] = set()
     record = recorder("get_chat_member")
 
     def chat_member(chat_id, user_id):
         record(chat_id, user_id)
+        if user_id in banned:
+            return MagicMock(status="kicked")
         if user_id in strangers:
             return MagicMock(status="left")
         return MagicMock(
@@ -286,6 +293,7 @@ def app(monkeypatch, db, google, tmp_path):
     lb.documents = documents
     lb.plebs = plebs
     lb.strangers = strangers
+    lb.banned = banned
     return lb
 
 

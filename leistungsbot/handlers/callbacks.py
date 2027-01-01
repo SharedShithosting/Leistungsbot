@@ -48,6 +48,7 @@ ADMIN_CALLBACKS = frozenset(
         "suggest",
         "suggest_more",
         "winner",
+        "apply",
     },
 )
 
@@ -66,6 +67,7 @@ METHODS = {
     "suggest": "press_suggest",
     "suggest_more": "press_suggest_more",
     "winner": "press_winner",
+    "apply": "press_apply",
 }
 
 #: What the admin log calls a published leistungstag: the command behind it
