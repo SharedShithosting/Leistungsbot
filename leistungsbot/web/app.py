@@ -34,8 +34,10 @@ REMEMBERED = 60
 #: Everybody can open the app, and could bury their chat otherwise.
 REPORTED = 600
 
-#: How many answers are kept for somebody who did not get theirs
-PRESSES = 500
+#: How many answers are kept for somebody who did not get theirs, and for how
+#: many seconds. Long enough to press again, after that it means it.
+PRESSES = 20
+KEPT = 120
 
 #: No request needs more, the longest is a message for the leistungschat
 MAX_BODY = 64 * 1024
@@ -111,29 +113,56 @@ class Presses:
     second message or payment.
     """
 
-    def __init__(self) -> None:
-        self.answers: dict[tuple, Response | None] = {}
+    def __init__(self, clock=time.monotonic) -> None:
+        self.clock = clock
+        #: By user, then by press: until when, and the answer once there is one
+        self.answers: dict[int, dict[str, tuple[float, Response | None]]] = {}
         self.lock = threading.Lock()
 
-    def begin(self, press: tuple) -> Response | None:
+    def begin(self, user_id: int, press: str) -> Response | None:
         """! @returns The answer there was, `None` if it is a new one"""
         with self.lock:
-            if press not in self.answers:
-                while len(self.answers) >= PRESSES:
-                    del self.answers[next(iter(self.answers))]
-                self.answers[press] = None
-                return None
-            answer = self.answers[press]
+            self.forget_old()
+            theirs = self.answers.setdefault(user_id, {})
+            if press in theirs:
+                answer = theirs[press][1]
+            else:
+                answer = None
+                done = [
+                    key
+                    for key, (_, known) in theirs.items()
+                    if known is not None
+                ]
+                if len(theirs) < PRESSES or done:
+                    if len(theirs) >= PRESSES:
+                        del theirs[done[0]]
+                    theirs[press] = (0, None)
+                    return None
         if answer is None:
             raise Refused("Des laft grod nu. Probiers glei numoi.", 503)
         return answer
 
-    def end(self, press: tuple, answer: Response) -> None:
+    def end(self, user_id: int, press: str, answer: Response) -> None:
         with self.lock:
+            theirs = self.answers.setdefault(user_id, {})
             if answer.status_code >= 500:
-                self.answers.pop(press, None)
+                theirs.pop(press, None)
             else:
-                self.answers[press] = answer
+                theirs[press] = (self.clock() + KEPT, answer)
+
+    def forget_old(self) -> None:
+        now = self.clock()
+        self.answers = {
+            user_id: kept
+            for user_id, theirs in self.answers.items()
+            if (
+                kept := {
+                    press: (until, answer)
+                    for press, (until, answer) in theirs.items()
+                    if answer is None or until > now
+                }
+            )
+        }
 
 
 def create_app(bot) -> Flask:
@@ -190,7 +219,7 @@ def same_press() -> Response | None:
     if not 0 < len(name) <= 64:
         return None
     press = (g.user.id, name)
-    answer = current_app.extensions["presses"].begin(press)
+    answer = current_app.extensions["presses"].begin(*press)
     if answer is None:
         g.press = press
     return answer
@@ -199,7 +228,7 @@ def same_press() -> Response | None:
 def remember_answer(response: Response) -> Response:
     press = g.get("press")
     if press is not None:
-        current_app.extensions["presses"].end(press, response)
+        current_app.extensions["presses"].end(*press, response)
     return response
 
 

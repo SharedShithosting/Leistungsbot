@@ -14,13 +14,18 @@ from datetime import timedelta
 from unittest.mock import MagicMock
 
 import pytest
+from flask import Response
 from telebot.apihelper import ApiTelegramException
 
 from leistungsbot import leistungs_config as lc
 from leistungsbot.BotHelper import LeistungsTyp
 from leistungsbot.google_place import Openness
+from leistungsbot.web.app import KEPT
+from leistungsbot.web.app import PRESSES
 from leistungsbot.web.app import REMEMBERED
 from leistungsbot.web.app import Permissions
+from leistungsbot.web.app import Presses
+from leistungsbot.web.app import Refused
 from leistungsbot.web.app import create_app
 from tests import support
 from tests.web_auth_test import init_data
@@ -275,6 +280,45 @@ def test_it_still_runs(web, pubs, monkeypatch):
     web.post("/api/admin/message", text="Servus")
 
     assert answers == [503]
+
+
+def test_an_answer_is_only_kept_for_trying_again():
+    """Later the same button means something new"""
+    now = [0.0]
+    presses = Presses(clock=lambda: now[0])
+    answer = Response("done")
+
+    assert presses.begin(ME, "a") is None
+    presses.end(ME, "a", answer)
+    now[0] = KEPT - 1
+    assert presses.begin(ME, "a") is answer
+    now[0] = KEPT + 1
+    assert presses.begin(ME, "a") is None
+
+
+def test_nobody_pushes_out_the_answer_of_somebody_else():
+    presses = Presses()
+    answer = Response("done")
+    presses.begin(ME, "a")
+    presses.end(ME, "a", answer)
+
+    for number in range(PRESSES + 1):
+        presses.begin(43, str(number))
+        presses.end(43, str(number), Response("no", status=403))
+
+    assert presses.begin(ME, "a") is answer
+    assert len(presses.answers[43]) == PRESSES
+
+
+def test_what_still_runs_is_not_forgotten():
+    presses = Presses()
+    for number in range(PRESSES):
+        presses.begin(ME, str(number))
+
+    with pytest.raises(Refused):
+        presses.begin(ME, "one too many")
+    with pytest.raises(Refused):
+        presses.begin(ME, "0")
 
 
 def test_the_press_of_somebody_else_is_another(web, pubs):

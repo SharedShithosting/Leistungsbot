@@ -105,7 +105,9 @@ export function action(label, work, className) {
 
 /**
  * What was sent without getting an answer, and the id it had. Sent again it
- * has the same one, so that the server can tell that from a second time.
+ * has the same one, so that the server can tell that from a second time. Only
+ * until anything else has got an answer: from then on the page shows what has
+ * happened, and the same button means it once more.
  */
 const unanswered = new Map();
 
@@ -129,7 +131,7 @@ export async function call(method, path, body, headers) {
     throw new Error("Ka Verbindung. Probiers glei numoi.");
   }
   // from 502 on it is the proxy that did not get one, or still being worked on
-  if (response.status < 502) unanswered.delete(sent);
+  if (response.status < 502) unanswered.clear();
   if ((response.headers.get("Content-Type") || "").startsWith("application/json")) {
     const answer = await response.json();
     if (!response.ok) {
