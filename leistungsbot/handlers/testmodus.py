@@ -33,15 +33,15 @@ class TestmodusHandlers:
     __test__ = False
 
     def testmodus(self, message):
-        if message.chat.type != "private":
-            self.bot.reply_to(
-                message,
-                "Des geht nur privat, schreib mir direkt.",
-            )
-            return
         # whether it is clear what the next messages are, real or a test
         known = False
         try:
+            if message.chat.type != "private":
+                self.bot.reply_to(
+                    message,
+                    "Des geht nur privat, schreib mir direkt.",
+                )
+                return
             # before the permission: who loses it must get out again
             if message.chat.id in self.sandboxes:
                 self.stop_testing(message)
@@ -69,6 +69,9 @@ class TestmodusHandlers:
         folder = (
             self.sandbox_root() / f"{message.chat.id}_{secrets.token_hex(2)}"
         )
+        # there is none, unless something went wrong
+        for old in self.sandbox_root().glob(f"{message.chat.id}_*"):
+            shutil.rmtree(old, ignore_errors=True)
         folder.mkdir(parents=True)
         try:
             # renamed once it is complete, for `resume_tests`
@@ -124,6 +127,11 @@ class TestmodusHandlers:
                     continue
                 sandbox = self.new_sandbox(database)
                 self.sandboxes[sandbox.bot.tester] = sandbox
+                self.bot.send_message(
+                    sandbox.bot.tester,
+                    "🧪 I bin neich gstart. Du bist no im Testmodus, mit "
+                    "/testmodus is wieder ois echt.",
+                )
             except Exception:
                 logging.exception("could not go on with the test %s", folder)
 
@@ -138,6 +146,8 @@ class TestmodusHandlers:
         #: What arrived while a chat was switching, by chat. Two threads work
         #: on the updates, so the ones after a /testmodus would be faster.
         self.held: dict[int, list[tuple]] = {}
+        #: Those of them that are switching it on
+        self.starting: set[int] = set()
         #: Reentrant, `release` goes through the routes once more
         self.routing = threading.RLock()
         self.real_messages = self.bot.process_new_messages
@@ -161,6 +171,7 @@ class TestmodusHandlers:
         """
         with self.routing:
             waiting = self.held.pop(chat_id, [])
+            self.starting.discard(chat_id)
             if known:
                 for route, update in waiting:
                     route([update])
@@ -182,13 +193,20 @@ class TestmodusHandlers:
 
     def route_message(self, message) -> None:
         chat_id = message.chat.id
+        command = telebot.util.extract_command(message.text or "")
+        switch = command in Commands.TESTMODUS.names
+        if switch and chat_id in self.starting:
+            # Sent again because no answer came. Switching it off for that
+            # would make whatever follows real.
+            return
         if self.hold(chat_id, self.route_messages, message):
             return
-        command = telebot.util.extract_command(message.text or "")
         sandbox = self.sandboxes.get(chat_id)
-        if command in Commands.TESTMODUS.names:
+        if switch:
             if message.chat.type == "private":
                 self.held[chat_id] = []
+                if not sandbox:
+                    self.starting.add(chat_id)
             self.real_messages([message])
         elif sandbox:
             sandbox.hand_over(

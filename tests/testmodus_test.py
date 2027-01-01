@@ -292,6 +292,11 @@ def test_only_in_private_and_only_for_admins(real):
     assert not real.sandboxes
 
 
+def test_a_group_the_bot_may_not_write_in_does_no_harm(real):
+    real.bot.reply_to = MagicMock(side_effect=ConnectionError)
+    support.send_command(real, "/testmodus")
+
+
 def test_it_ends_for_somebody_who_is_no_admin_anymore(real):
     say(real, "/testmodus")
     (folder,) = real.sandbox_root().iterdir()
@@ -349,6 +354,7 @@ def test_a_restart_does_not_make_it_real(real):
     real.sandboxes.pop(ME).close()
 
     real.resume_tests()
+    support.assert_said(real, "Du bist no im Testmodus")
     say(real, "/mitglieder")
     support.assert_said(real, "Nu kane Mitglieder")
     push(real, old)
@@ -408,6 +414,14 @@ def test_what_comes_right_after_switching_it_on_is_a_test(real, monkeypatch):
     assert real.sandboxes[ME].bot.get_state(ME, ME)
 
 
+def test_an_impatient_second_try_does_not_switch_it_off(real):
+    threaded(real, "/testmodus", "/testmodus", "/add_location")
+    assert real.bot.get_state(ME, ME) is None
+    assert real.sandboxes[ME].bot.get_state(ME, ME)
+    threaded(real, "/testmodus")
+    assert not real.sandboxes
+
+
 def test_what_comes_right_after_switching_it_off_is_real(real):
     say(real, "/testmodus")
     threaded(real, "/testmodus", "/add_location")
@@ -458,22 +472,33 @@ def test_a_test_that_hangs_says_nothing_after_its_end(
 ):
     monkeypatch.setattr("leistungsbot.Bot.PATIENCE", 0.05)
     started, go_on = threading.Event(), threading.Event()
+    errors = []
 
     def hang(query):
         started.set()
         go_on.wait(5)
+        # as on a thread that has not used the database so far
+        database.mydb = None
+        try:
+            database.getMembers()
+        except Exception as error:
+            errors.append(error)
         return []
 
     google.findPlace.side_effect = hang
     say(real, "/testmodus")
     say(real, "/add_location")
     worker = real.sandboxes[ME].worker
+    database = real.sandboxes[ME].helper.db
     support.send_command(real, "Irgendwo", **PRIVATE)
     assert started.wait(5)
     say(real, "/testmodus")
     go_on.set()
     worker.shutdown()
     assert "Da Testmodus is aus" in support.sent_texts(real)[-1]
+    # and its database does not come back
+    assert errors
+    assert not list(real.sandbox_root().iterdir())
 
 
 @pytest.mark.parametrize("text", ["is au.", "is aus."])
@@ -503,7 +528,6 @@ def test_buttons_of_an_earlier_test_do_nothing(real):
     purge = buttons(real)["Weg damit"]
     say(real, "/testmodus")
     say(real, "/testmodus")
-    real.sandboxes[ME].bot.mark = MARK + "zzzz"
     push(real, purge)
     assert real.sandboxes[ME].helper.db.getLeistungstag(1)
 
