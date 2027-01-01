@@ -260,7 +260,7 @@ class CallbackHandlers:
                     call,
                     "Welchen Leistungstag willst löschen?",
                     self.helper.leistungstag_dry_purge_button(
-                        LeistungsTyp(val)
+                        LeistungsTyp(val),
                     ),
                 )
             elif cmd == "history":
