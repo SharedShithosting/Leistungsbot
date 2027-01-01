@@ -257,4 +257,6 @@ def test_a_stranger_has_no_say(pubs):
     support.press(pubs, {"🍻upvote": 1})
 
     support.assert_said(pubs, "nur für Leit ausm Leistungschat")
+    # the button stays for everybody else
+    pubs.bot.edit_message_reply_markup.assert_not_called()
     assert pubs.db.getMembers() == []

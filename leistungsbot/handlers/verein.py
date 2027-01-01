@@ -174,7 +174,14 @@ class VereinHandlers:
 
     def press_role_to(self, call, val) -> bool:
         role = Role(val[0])
-        name = self.helper.db.getMember(val[1])["name"]
+        member = self.helper.db.getMember(val[1])
+        name = member["name"]
+        if member["left"]:
+            self.bot.send_message(
+                call.message.chat.id,
+                f"{name} is nimma dabei.",
+            )
+            return False
         has_it = self.helper.db.toggleRole(role, val[1])
         self.helper.log_action(
             call.from_user,

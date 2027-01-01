@@ -166,7 +166,8 @@ class LocationHandlers:
     def press_upvote(self, call, key) -> bool:
         db = self.helper.db
         if self.is_a_stranger(call.from_user, call.message.chat.id):
-            return False
+            # the button stays for those who may
+            return True
         if db.getLocationInfoByKey(key) is None:
             self.bot.send_message(
                 call.message.chat.id,

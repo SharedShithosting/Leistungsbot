@@ -390,9 +390,11 @@ class CallbackHandlers:
                     lc.config["chat_id"],
                     f"Hi Devs!!\nHandle this callback\n{cmd}",
                 )
-            self.bot.edit_message_reply_markup(
-                call.message.chat.id,
-                call.message.message_id,
-            )
+            # a double tap finds them gone already
+            with self.helper.unchanged_is_fine():
+                self.bot.edit_message_reply_markup(
+                    call.message.chat.id,
+                    call.message.message_id,
+                )
         except Exception as error:
             self.helper.report_error(call.message, error)

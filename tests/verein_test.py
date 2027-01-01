@@ -236,3 +236,12 @@ def test_namesakes_are_told_apart(members):
 
     labels = support.button_labels(support.last_markup(members))
     assert sorted(labels) == ["Alma", "❌ Alma"]
+
+
+def test_an_old_button_gives_no_role_to_whoever_left(members):
+    members.db.setMemberLeft(ALMA, True)
+
+    support.press(members, {"🍻role_to": [int(Role.OBMANN), ALMA]})
+
+    support.assert_said(members, "nimma dabei")
+    assert members.db.getRoles() == {}

@@ -213,6 +213,11 @@ class Helper:
             if "message is not modified" not in error.description:
                 raise
 
+    def reserved_button(self, leistungstag: dict):
+        """! Carries the location too, which a /switcheroo may change"""
+        value = [leistungstag["key"], leistungstag["location"]]
+        return self.buttons([("✅ reserviert", {"🍻reserved": value})])
+
     def edit_buttons(self, message, markup) -> None:
         with self.unchanged_is_fine():
             self.bot.edit_message_reply_markup(

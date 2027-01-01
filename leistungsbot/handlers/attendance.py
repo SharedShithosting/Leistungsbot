@@ -23,9 +23,18 @@ class AttendanceHandlers:
 
     # ────────────────────────────── reservation ─────────────────────────────
 
-    def press_reserved(self, call, key) -> bool:
+    def press_reserved(self, call, val) -> bool:
         db = self.helper.db
+        key, asked_about = val
         leistungstag = db.getLeistungstag(key)
+        if leistungstag and leistungstag["location"] != asked_about:
+            name = db.getLocationName(leistungstag["location"])
+            self.bot.send_message(
+                call.message.chat.id,
+                f"Der Leistungstag is jetzt in {name}. Host durt a reserviert?",
+                reply_markup=self.helper.reserved_button(leistungstag),
+            )
+            return False
         if leistungstag is None or not db.setReserved(key):
             self.bot.send_message(
                 call.message.chat.id,

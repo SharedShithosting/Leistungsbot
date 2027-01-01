@@ -101,7 +101,7 @@ class Scheduler:
 
     @job
     def send_reminder(self, type: LeistungsTyp = None):
-        polls = self.db.getOpenLeistungsTag(type)
+        polls = self.db.getOpenLeistungsTag(type) or []
         for poll in polls:
             if (datetime.now() + timedelta(days=2)).date() == poll["date"]:
                 if self.helper.remind(
@@ -112,7 +112,7 @@ class Scheduler:
 
     @job
     def send_reservation(self, type: LeistungsTyp = None):
-        polls = self.db.getClosedLeistungsTag(type)
+        polls = self.db.getClosedLeistungsTag(type) or []
         for poll in polls:
             if poll.get("reserved"):
                 continue
@@ -128,9 +128,7 @@ class Scheduler:
                 self.bot.send_message(
                     lc.config["leistungsadmin_id"],
                     self.reservation_text(poll, info),
-                    reply_markup=self.helper.buttons(
-                        [("✅ reserviert", {"🍻reserved": poll["key"]})],
-                    ),
+                    reply_markup=self.helper.reserved_button(poll),
                 )
 
     def reservation_text(self, leistungstag: dict, info: dict) -> str:
@@ -155,7 +153,7 @@ class Scheduler:
             LeistungsTagState.OPEN,
             before=datetime.now(),
         )
-        for prev in previous:
+        for prev in previous or []:
             location = self.db.getLocationName(prev["location"])
             self.bot.send_message(
                 lc.config["leistungsadmin_id"],

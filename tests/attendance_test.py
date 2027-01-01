@@ -199,8 +199,8 @@ def test_reserved_tells_the_chat_and_ends_the_nagging(live, jobs, tomorrow):
 
 
 def test_pressing_reserved_twice_tells_the_chat_once(live, tomorrow):
-    support.press(live, {"🍻reserved": tomorrow})
-    support.press(live, {"🍻reserved": tomorrow})
+    support.press(live, {"🍻reserved": [tomorrow, 1]})
+    support.press(live, {"🍻reserved": [tomorrow, 1]})
 
     assert len(messages(live, support.LEISTUNGSCHAT_ID)) == 1
 
@@ -542,3 +542,45 @@ def test_an_unchanged_keyboard_is_not_an_error(live, evening):
 
     support.assert_no_dev_error(live)
     assert came(live.db, evening) == ["Alma"]
+
+
+def test_an_old_button_does_not_reserve_the_new_place(live, jobs, tomorrow):
+    jobs.send_reservation()
+    old = support.callback_payloads(support.last_markup(live))[0]
+    live.db.addLocation("place-B", "Bar B")
+    live.db.switchLeistungstagLocation(tomorrow, 1, 2)
+
+    support.press(live, old)
+
+    assert messages(live, support.LEISTUNGSCHAT_ID) == []
+    support.assert_said(live, "jetzt in Bar B")
+    support.press(
+        live,
+        support.callback_payloads(support.last_markup(live))[0],
+    )
+    assert "Bar B" in messages(live, support.LEISTUNGSCHAT_ID)[0]
+
+
+@pytest.mark.parametrize(
+    "job",
+    ["send_reminder", "send_reservation", "close_previous"],
+)
+def test_a_job_with_nothing_to_do_is_quiet(live, jobs, job):
+    getattr(jobs, job)()
+
+    assert support.sent_texts(live) == []
+
+
+def test_a_double_tap_is_not_an_error(live, evening):
+    live.bot.edit_message_reply_markup.side_effect = ApiTelegramException(
+        "editMessageReplyMarkup",
+        "",
+        {
+            "error_code": 400,
+            "description": "Bad Request: message is not modified: same",
+        },
+    )
+
+    support.press(live, {"🍻noshow_done": evening})
+
+    support.assert_no_dev_error(live)
