@@ -21,8 +21,10 @@ from telegram_bot_calendar import DetailedTelegramCalendar
 from leistungsbot import Commands
 from leistungsbot import health
 from leistungsbot import leistungs_config as lc
+from leistungsbot import log_capture
 from leistungsbot.BotHelper import Helper
 from leistungsbot.BotScheduler import Scheduler
+from leistungsbot.group_registry import GroupRegistry
 from leistungsbot.handlers.admin import AdminHandlers
 from leistungsbot.handlers.attendance import AttendanceHandlers
 from leistungsbot.handlers.beitritt import BeitrittHandlers
@@ -191,12 +193,38 @@ class LeistungsBot(
 
     def __init__(self) -> None:
         self.bot = telebot.TeleBot(lc.config["bot_token"])
+        self.group_registry = GroupRegistry()
+        log_capture.ensure_ring_handler()
+        self._wrap_update_processing()
         self.bot.add_custom_filter(custom_filters.StateFilter(self.bot))
         self.helper = Helper(self.bot)
         self.scheduler = Scheduler(self.bot, self.helper)
         self.last_text_nudes = datetime.min
         self.user_context: dict[int, UserContext] = {}
         self.register_handlers()
+
+    def _wrap_update_processing(self) -> None:
+        """Record group activity before updates reach handlers.
+
+        Wraps `process_new_updates` for the polling entry point and
+        `process_new_messages` for direct dispatch. Recording is idempotent
+        so messages passing through both are only stored once.
+        """
+        original_messages = self.bot.process_new_messages
+        original_updates = self.bot.process_new_updates
+
+        def process_messages(messages, *args, **kwargs):
+            for message in messages:
+                self.group_registry.note_message(message)
+            return original_messages(messages, *args, **kwargs)
+
+        def process_updates(updates, *args, **kwargs):
+            for update in updates:
+                self.group_registry.note_update(update)
+            return original_updates(updates, *args, **kwargs)
+
+        self.bot.process_new_messages = process_messages
+        self.bot.process_new_updates = process_updates
 
     def context_of(self, update) -> UserContext:
         """! The scratch space belonging to whoever sent `update`
@@ -473,6 +501,7 @@ def main():
     args = parser.parse_args()
     lc.set_args(args, dots=True)
     print("Starting LeistungsBot")
+    log_capture.setup_file_logging()
     lb = LeistungsBot()
     lb.publish_commands()
     lb.sweep_scratch_files()

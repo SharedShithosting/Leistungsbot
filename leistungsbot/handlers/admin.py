@@ -8,7 +8,13 @@
 
 from __future__ import annotations
 
+import io
+import logging
+
 from leistungsbot import leistungs_config as lc
+from leistungsbot import log_capture
+
+logger = logging.getLogger(__name__)
 
 
 class AdminHandlers:
@@ -17,61 +23,64 @@ class AdminHandlers:
     def showIds(self, message):
         try:
             if message.from_user.username in lc.config["usernames"]:
-                # the mode used to be "r " - with a trailing space, which is
-                # not a valid mode, so this raised ValueError every time and
-                # the command had never once sent anything
-                with open("joined_groups.txt") as file:
-                    self.bot.send_document(message.chat.id, file)
+                groups = self.group_registry.groups()
+                lines = [
+                    f"{chat_id} {title}\n"
+                    for chat_id, title in sorted(groups.items())
+                ]
+                content = "".join(lines) or "No group chats recorded yet.\n"
+                logger.info("Sending list of %d groups to owner", len(groups))
+                self.bot.send_document(
+                    message.chat.id,
+                    io.BytesIO(content.encode("utf-8")),
+                    timeout=60,
+                    visible_file_name="joined_groups.txt",
+                )
             else:
                 self.bot.reply_to(
                     message,
                     f"Sorry {message.from_user.username}! You Are Not Allowed To Use This Command,",
                 )
         except Exception as error:
-            self.bot.send_message(lc.config["chat_id"], str(error))
+            self.helper.report_error(message, error)
 
     def stats(self, message):
         try:
             if message.from_user.username in lc.config["usernames"]:
-                print("Sending Stats To Owner")
-                with open("joined_groups.txt") as file:
-                    group_ids = []
-                    for line in file.readlines():
-                        for group_id in line.split(" "):
-                            group_ids.append(group_id)
-                            no_of_polls = len(group_ids)
-                            no_of_groups = len(list(set(group_ids)))
-                    group_ids.clear()
-                    self.bot.reply_to(
-                        message,
-                        f"Number of polls Made: {no_of_polls}\n#Nr of groups bot has been added to: {no_of_groups}",
-                    )
-                    file.close()
+                poll_count = self.helper.db.getHistoryCount()
+                group_count = len(self.group_registry.groups())
+                logger.info("Sending stats to owner")
+                self.bot.reply_to(
+                    message,
+                    f"Number of polls Made: {poll_count}\n"
+                    f"#Nr of groups bot has been added to: {group_count}",
+                )
             else:
                 self.bot.reply_to(
                     message,
                     f"Sorry {message.from_user.username}! You Are Not Allowed To Use This Command,",
                 )
         except Exception as error:
-            try:
-                group_ids.clear()
-            except BaseException:
-                pass
             self.helper.report_error(message, error)
 
     def ViewTheLogsFile(self, message):
         try:
             if message.from_user.username in lc.config["usernames"]:
-                print("Owner Asked For The Logs!")
-                file = open("POLL_LOGS.txt")
+                content = log_capture.read_logs()
+                logger.info("Owner asked for the logs")
+                if not content.strip():
+                    self.bot.reply_to(
+                        message,
+                        "No log entries have been recorded yet.",
+                    )
+                    return
                 self.bot.send_document(
                     message.chat.id,
-                    file,
+                    io.BytesIO(content.encode("utf-8")),
                     timeout=60,
                     disable_notification=True,
+                    visible_file_name="leistungsbot.log",
                 )
-                file.close()
-                print("Logs Sent To Owner")
             else:
                 self.bot.reply_to(
                     message,
