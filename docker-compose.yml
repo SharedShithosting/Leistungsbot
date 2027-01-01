@@ -8,10 +8,10 @@ services:
     volumes:
       - ./BotConfig.yml:/config/BotConfig.yml:ro
       - leistungsdata:/data
-    # For the web pages, once webapp_url is set. Only for a reverse proxy on
-    # this machine, which has to add the https.
-    # ports:
-    #   - 127.0.0.1:8080:8080
+      # For the web pages, once webapp_url is set. Only for a reverse proxy on
+      # this machine, which has to add the https.
+      # ports:
+      #   - 127.0.0.1:8080:8080
   # What phpMyAdmin used to be, now that the database is a file.
   #
   #   docker compose --profile dev up
