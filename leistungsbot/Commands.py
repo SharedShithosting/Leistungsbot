@@ -70,6 +70,7 @@ CANCEL = Command(
     "cancel",
     "Cancel current conversation",
 )
+KONTAKT = Command("kontakt", "Write a message to the admins")
 SENDNUDES = Command("sendnudes", "😈")
 MESSAGE = Command("message", "Send custom message", Access.ADMIN)
 
@@ -178,6 +179,7 @@ ALL: tuple[Command, ...] = (
     ALIVE,
     VERSION,
     CANCEL,
+    KONTAKT,
     SENDNUDES,
     MESSAGE,
     LEISTUNGSPOLL,

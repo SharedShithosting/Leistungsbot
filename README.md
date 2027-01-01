@@ -92,6 +92,11 @@ message adds them by hand, and `/mitglieder` lists everybody and is where an
 admin marks who has left. `/vorstand` shows who holds which office and
 `/set_vorstand` changes it.
 
+Anybody can write to the admins: `/kontakt` in a private chat with the bot
+passes the next message on to the admin group, at most three per person and
+hour. `https://t.me/<bot>?start=kontakt` starts that directly, and is what the
+website links to.
+
 What the admins do is written down, `/adminlog` shows the latest entries.
 
 

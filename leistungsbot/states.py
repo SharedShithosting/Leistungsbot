@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from telebot.handler_backends import State
@@ -41,6 +42,7 @@ class LeistungsState(StatesGroup):
     genericLeistungsmessage = State()
     switcherooLeistungstagNumber = State()
     switcherooAlternateLocation = State()
+    contactMessage = State()
 
 
 @dataclass
@@ -68,3 +70,5 @@ class UserContext:
     #: for good. Tracking them here is what lets `process_cancel` clean up
     #: after a workflow that was abandoned rather than finished (#97).
     scratch_ids: set[int] = field(default_factory=set)
+    #: When they wrote to the admins, see `handlers.kontakt`
+    contacted: list[datetime] = field(default_factory=list)
