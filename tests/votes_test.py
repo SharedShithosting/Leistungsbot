@@ -55,7 +55,14 @@ def test_yes_no_and_retracted(app, db):
 def test_a_vote_in_the_name_of_a_channel_is_ignored(app, db):
     channel = {"id": -100, "type": "channel", "title": "Wirt"}
 
-    app.bot.process_new_updates([update([0], voter_chat=channel)])
+    stand_in = {"id": 136817688, "is_bot": True, "first_name": "Channel"}
+
+    app.bot.process_new_updates(
+        [
+            update([0], 1, voter_chat=channel),
+            update([0], 2, voter_chat=channel, user=stand_in),
+        ],
+    )
 
     db.recordVote.assert_not_called()
 

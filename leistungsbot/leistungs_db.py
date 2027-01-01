@@ -406,10 +406,14 @@ class LeistungsDB:
             self.announce(Change.UPDATED, leistungstag)
 
     def getLocationRating(self, location_key: int) -> tuple[float, int]:
-        """! The average rating of a location and how many people gave one"""
+        """! The average rating of a location and how many people gave one
+
+        Capped, because /rate_location used to take as many moons as
+        somebody cared to type.
+        """
         cursor = self.cursor()
         cursor.execute(
-            'SELECT AVG("rating"), COUNT(*) FROM "location_rating" '
+            'SELECT AVG(MIN("rating", 5)), COUNT(*) FROM "location_rating" '
             'WHERE "location" = ?;',
             (location_key,),
         )
@@ -419,7 +423,8 @@ class LeistungsDB:
     def getAvgLocationRating(self, location_name):
         cursor = self.cursor()
         cursor.execute(
-            'SELECT AVG("rating") FROM "location_rating" WHERE "location" = ?;',
+            'SELECT AVG(MIN("rating", 5)) FROM "location_rating" '
+            'WHERE "location" = ?;',
             (self.getLocationKey(location_name),),
         )
         res = self.convert(cursor.fetchall(), skinny_bitch=True)

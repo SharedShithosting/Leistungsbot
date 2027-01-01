@@ -91,7 +91,7 @@ def collect(db, year: int = None, today: date = None) -> Statistik:
         'FROM "leistungstag" "lt" WHERE {where};',
     )
     top_locations = rows(
-        'SELECT "l"."name" AS "name", AVG("r"."rating") AS "rating", '
+        'SELECT "l"."name" AS "name", AVG(MIN("r"."rating", 5)) AS "rating", '
         'COUNT(*) AS "votes" FROM "location_rating" "r" '
         'JOIN "locations" "l" ON "l"."key" = "r"."location" '
         'WHERE "l"."key" IN '

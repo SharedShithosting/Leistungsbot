@@ -17,6 +17,8 @@ second backend would have to satisfy is `FakeCalendar` below.
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import date
 from datetime import datetime
 from unittest.mock import MagicMock
@@ -588,6 +590,44 @@ def test_a_rating_reaches_the_entry(db, calendar, sync):
     assert "Bewertung: 3.62/5 (2 Stimmen)" in (
         calendar.events[event_uid(key)].description.splitlines()
     )
+
+
+def test_the_slower_of_two_ratings_does_not_win(db, calendar, sync):
+    key = add_leistungstag(db)
+    db.addUser(42)
+    db.addUser(43)
+    first_is_writing = threading.Event()
+    second_has_rated = threading.Event()
+    update_event = calendar.update_event
+
+    def slow_at_first(event):
+        if not first_is_writing.is_set():
+            first_is_writing.set()
+            second_has_rated.wait(5)
+            # leaves the other thread the time to overtake
+            time.sleep(0.2)
+        update_event(event)
+
+    calendar.update_event = slow_at_first
+    first = threading.Thread(target=db.rateLocation, args=("Bar A", 42, 5))
+    first.start()
+    assert first_is_writing.wait(5)
+    db.listeners.insert(0, lambda *_: second_has_rated.set())
+    db.rateLocation("Bar A", 43, 1)
+    first.join()
+
+    assert "Bewertung: 3.00/5 (2 Stimmen)" in (
+        calendar.events[event_uid(key)].description
+    )
+
+
+def test_ratings_from_before_there_was_a_limit_are_capped(db, calendar, sync):
+    key = add_leistungstag(db)
+    db.addUser(42)
+
+    db.rateLocation("Bar A", 42, 50)
+
+    assert "Bewertung: 5.00/5" in calendar.events[event_uid(key)].description
 
 
 def test_a_rating_leaves_other_locations_alone(db, calendar, sync):

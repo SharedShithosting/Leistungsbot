@@ -145,6 +145,32 @@ def test_a_rating_is_stored(private, db):
     assert db.rateLocationKey.call_args.args[2] == pytest.approx(4)
 
 
+@pytest.mark.parametrize("text", ["hallo", "🌕" * 8, "🌕"])
+def test_what_is_not_a_rating_is_asked_for_again(private, db, text):
+    """It ends up on the website, so it has to be between 0 and 5."""
+    rate_command(private)
+
+    for answer in (text, private.helper.get_stars(4.25)):
+        support.send_command(
+            private,
+            answer,
+            chat_type="private",
+            chat_id=support.ADMIN_USER_ID,
+        )
+
+    support.assert_said(private, "Des is ka Bewertung")
+    db.rateLocationKey.assert_called_once()
+    assert db.rateLocationKey.call_args.args[2] == pytest.approx(4.25)
+
+
+def test_every_choice_reads_back_as_what_it_shows(app):
+    ratings = [
+        app.helper.get_rating(stars) for stars in app.helper.rating_choices()
+    ]
+
+    assert ratings == [quarter / 4 for quarter in range(21)]
+
+
 def test_rating_twice_is_called_out(private, db):
     db.rateLocationKey.side_effect = RuntimeError("already voted")
     rate_command(private)

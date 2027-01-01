@@ -102,6 +102,14 @@ class LocationHandlers:
 
     def rate_location(self, message):
         try:
+            # the text can be anything, the keyboard is only a suggestion
+            if message.text.strip() not in self.helper.rating_choices():
+                self.bot.send_message(
+                    message.chat.id,
+                    "Des is ka Bewertung. Nimm ans von de Knöpf do.",
+                    reply_markup=self.helper.rating_keyboard(),
+                )
+                return
             rating = self.helper.get_rating(message.text)
             leistungstag = self.helper.db.getLeistungsTags(
                 LeistungsTyp.NORMAL,

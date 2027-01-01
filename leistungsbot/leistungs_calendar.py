@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from abc import ABC
 from abc import abstractmethod
 from dataclasses import dataclass
@@ -163,6 +164,11 @@ class CalendarSync:
         self.calendar = calendar
         self.db = db
         self.timezone = timezone or default_timezone()
+        #: Held from reading the database until the calendar has the result.
+        #: Handlers run on several threads, and without it the slower of two
+        #: writes to the same entry wins, whichever is newer. The google
+        #: client is not made for two threads at once either.
+        self.lock = threading.Lock()
 
     def on_change(self, change: Change, leistungstag: dict) -> None:
         """! Reacts to one write to the `leistungstag` table
@@ -172,12 +178,19 @@ class CalendarSync:
                was just before it, for a row that has been deleted
         """
         try:
-            if change is Change.REMOVED:
-                self.calendar.remove_event(event_uid(leistungstag["key"]))
-            elif change is Change.CREATED:
-                self.calendar.add_event(self.event_for(leistungstag))
-            else:
-                self.calendar.update_event(self.event_for(leistungstag))
+            with self.lock:
+                if change is Change.REMOVED:
+                    self.calendar.remove_event(event_uid(leistungstag["key"]))
+                    return
+                # as it is by now, which after waiting for the lock may not
+                # be what was announced
+                leistungstag = self.db.getLeistungstag(leistungstag["key"])
+                if leistungstag is None:
+                    return
+                if change is Change.CREATED:
+                    self.calendar.add_event(self.event_for(leistungstag))
+                else:
+                    self.calendar.update_event(self.event_for(leistungstag))
         except Exception:
             logging.exception(
                 "calendar: %s of leistungstag %s failed",
@@ -229,18 +242,26 @@ class CalendarSync:
                 sleep(BACKFILL_PAUSE)
             written += 1
             try:
-                # update rather than add: an entry that is only out of date
-                # is the common case, and asking for it to be created first
-                # would spend a request on being told it exists
-                self.calendar.update_event(event)
+                with self.lock:
+                    # it may have changed since the pass began
+                    leistungstag = self.db.getLeistungstag(
+                        leistungstag["key"],
+                    )
+                    if leistungstag is None:
+                        continue
+                    # update rather than add: an entry that is only out of
+                    # date is the common case, and asking for it to be
+                    # created first would spend a request on being told it
+                    # exists
+                    self.calendar.update_event(self.event_for(leistungstag))
                 done += 1
                 in_a_row = 0
             except Exception:
                 failed += 1
                 in_a_row += 1
                 logging.exception(
-                    "calendar: could not sync leistungstag %s",
-                    leistungstag.get("key"),
+                    "calendar: could not sync %s",
+                    event.uid,
                 )
                 if in_a_row >= BACKFILL_GIVE_UP:
                     logging.error(
@@ -264,7 +285,8 @@ class CalendarSync:
         slower but still correct.
         """
         try:
-            return self.calendar.existing_events()
+            with self.lock:
+                return self.calendar.existing_events()
         except Exception:
             logging.exception(
                 "calendar: could not read what is already there, "

@@ -29,8 +29,9 @@ class VoteHandlers:
                 logging.exception("could not record a vote")
 
     def poll_answer(self, answer) -> None:
-        # somebody voting in the name of a channel is nobody in particular
-        if answer.user is None:
+        # Somebody voting in the name of a channel is nobody in particular.
+        # `user` can be a stand-in account then, the same one for everybody.
+        if answer.voter_chat is not None or answer.user is None:
             return
         coming = COMING in answer.option_ids if answer.option_ids else None
         self.helper.db.recordVote(
