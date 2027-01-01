@@ -82,7 +82,9 @@ class Change(Enum):
 
 
 class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
-    def __init__(self):
+    def __init__(self, file: Path | None = None):
+        """! @param file Another database than the configured one"""
+        self.file = file
         self.google = Places()
         self.connections = threading.local()
         #: Called with (`Change`, the leistungstag row) after every write to
@@ -135,6 +137,8 @@ class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
         self.connections.mydb = connection
 
     def path(self) -> Path:
+        if self.file:
+            return self.file
         return Path(lc.config["sqlite"]["path"]).expanduser()
 
     def connect(self) -> bool:
