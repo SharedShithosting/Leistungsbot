@@ -53,7 +53,10 @@ def press(app, data, user_id=support.ADMIN_USER_ID, message_id=1):
         user_id=user_id,
         chat_id=user_id,
         chat_type="private",
+<<<<<<< HEAD
         message_id=message_id,
+=======
+>>>>>>> origin/claude/project-thread-cvg1jx
     )
     support.assert_no_dev_error(app)
 

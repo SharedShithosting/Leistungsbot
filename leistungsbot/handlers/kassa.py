@@ -93,7 +93,11 @@ class KassaHandlers:
                     )
                     return
                 self.record_payment(
-                    message, message.chat, member, amount, year
+                    message,
+                    message.chat,
+                    member,
+                    amount,
+                    year,
                 )
                 return
             if self.everybody_reads_along(message):
