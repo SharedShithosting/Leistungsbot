@@ -94,7 +94,10 @@ class PollHandlers:
             location = self.process_poll_location(message)
             if location:
                 self.start_poller(
-                    message, message, location, LeistungsTyp.NORMAL
+                    message,
+                    message,
+                    location,
+                    LeistungsTyp.NORMAL,
                 )
         except Exception as error:
             self.helper.report_error(message, error)
@@ -104,7 +107,10 @@ class PollHandlers:
             location = self.process_poll_location(message)
             if location:
                 self.start_poller(
-                    message, message, location, LeistungsTyp.KONKURENZ
+                    message,
+                    message,
+                    location,
+                    LeistungsTyp.KONKURENZ,
                 )
         except Exception as error:
             self.helper.report_error(message, error)
@@ -114,7 +120,10 @@ class PollHandlers:
             location = self.process_poll_location(message)
             if location:
                 self.start_poller(
-                    message, message, location, LeistungsTyp.ZUSATZ
+                    message,
+                    message,
+                    location,
+                    LeistungsTyp.ZUSATZ,
                 )
         except Exception as error:
             self.helper.report_error(message, error)
