@@ -20,7 +20,6 @@ import threading
 from datetime import datetime
 from datetime import timedelta
 
-from telebot.apihelper import ApiTelegramException
 from telebot.types import LinkPreviewOptions
 
 from leistungsbot import adminlog
@@ -32,7 +31,8 @@ from leistungsbot.states import LeistungsState
 #: How long an application may be. Has to fit into one message, together
 #: with who voted for what.
 MAX_LENGTH = 1000
-#: How long a rejected applicant has to wait, and an approval is good for
+#: How long a rejected applicant has to wait, an approval is good for, and
+#: an application nobody decides stands in the way of the next one
 PAUSE = timedelta(days=30)
 LINK_VALID = timedelta(days=7)
 
@@ -90,9 +90,15 @@ class BeitrittHandlers:
             if last and last["status"] is Status.APPROVED:
                 self.helper.db.applicantJoined(last)
             answer = "Du bist eh scho dabei!"
-        elif last is None or last["status"] is Status.JOINED:
+        elif last is None or last["status"] in (
+            Status.JOINED,
+            Status.LAPSED,
+        ):
             return True
         elif last["status"] is Status.OPEN:
+            if datetime.now() - last["created"] > PAUSE:
+                self.helper.db.decideApplication(last["key"], Status.LAPSED)
+                return self.may_apply(message)
             answer = (
                 "Dei Antrag liegt scho bei de Admins. "
                 "I meld mi, sobald s' obgstimmt hom."
@@ -145,7 +151,11 @@ class BeitrittHandlers:
             self.helper.report_error(message, error)
 
     def send_invitation(self, application: dict) -> None:
-        """! Sends an approved applicant their way into the leistungschat"""
+        """! Sends an approved applicant their way into the leistungschat
+
+        Also lifts a ban, each time: without that the link leads nowhere.
+        """
+        self.lift_ban(application["user_id"])
         link = self.bot.create_chat_invite_link(
             lc.config["leistungschat_id"],
             name=f"Antrag {application['key']}",
@@ -182,8 +192,9 @@ class BeitrittHandlers:
                 return
             try:
                 self.bot.approve_chat_join_request(request.chat.id, user.id)
-            except ApiTelegramException:
-                # an admin was faster
+            except Exception:
+                # an admin was faster, or it worked and only the answer of
+                # telegram got lost
                 if not self.helper.in_the_leistungschat(user.id):
                     raise
             self.helper.db.applicantJoined(application)
@@ -196,6 +207,20 @@ class BeitrittHandlers:
             )
             self.tell_the_devs(error)
 
+    def newcomers(self, message):
+        """! Notices approved applicants whom an admin has let in"""
+        try:
+            if str(message.chat.id) != str(lc.config["leistungschat_id"]):
+                return
+            for user in message.new_chat_members:
+                application = self.helper.db.getLastApplication(user.id)
+                if application and application["status"] is Status.APPROVED:
+                    self.helper.db.applicantJoined(application)
+        except Exception as error:
+            # not `report_error`, which would answer in the leistungschat
+            logging.exception("could not write down who joined")
+            self.tell_the_devs(error)
+
     # ────────────────────────────── the admins ──────────────────────────────
 
     def applications(self, message):
@@ -203,13 +228,20 @@ class BeitrittHandlers:
         try:
             if self.refused(message):
                 return
-            still_open = self.helper.db.getOpenApplications()
-            for application in still_open:
-                self.post_application(application["key"])
+            still_open = 0
+            for application in self.helper.db.getOpenApplications():
+                key = application["key"]
+                with VOTING:
+                    # there may be fewer admins than at the last vote
+                    self.settle(key, self.chat_admins(), message.from_user)
+                    application = self.helper.db.getApplication(key)
+                if application["status"] is Status.OPEN:
+                    still_open += 1
+                self.post_application(key)
             self.bot.reply_to(
                 message,
                 (
-                    f"Offene Anträge in da Admin-Gruppn: {len(still_open)}"
+                    f"Offene Anträge in da Admin-Gruppn: {still_open}"
                     if still_open
                     else "Es gibt kane offenen Anträge."
                 ),
@@ -219,12 +251,13 @@ class BeitrittHandlers:
 
     def post_application(self, key: int) -> None:
         application = self.helper.db.getApplication(key)
+        still_open = application["status"] is Status.OPEN
         self.bot.send_message(
             lc.config["leistungsadmin_id"],
             self.application_text(application, self.chat_admins()),
             parse_mode=mentions.PARSE_MODE,
             link_preview_options=LinkPreviewOptions(is_disabled=True),
-            reply_markup=self.application_buttons(key),
+            reply_markup=self.application_buttons(key) if still_open else None,
         )
 
     def application_buttons(self, key: int):
@@ -236,11 +269,23 @@ class BeitrittHandlers:
         )
 
     def chat_admins(self) -> set[int]:
-        """! Who has a vote: the human admins of the leistungschat"""
+        """! Who has a vote: the human admins of the leistungschat
+
+        Only those who are in the admin group as well. The others never see
+        an application, and could make a majority impossible.
+        """
         admins = self.bot.get_chat_administrators(
             lc.config["leistungschat_id"],
         )
-        return {a.user.id for a in admins if not a.user.is_bot}
+        return {
+            a.user.id
+            for a in admins
+            if not a.user.is_bot
+            and self.helper.in_the_chat(
+                lc.config["leistungsadmin_id"],
+                a.user.id,
+            )
+        }
 
     def votes_that_count(self, key: int, admins: set[int]) -> list[dict]:
         """! Without those of people who are no longer an admin"""
@@ -282,6 +327,8 @@ class BeitrittHandlers:
             )
         elif application["status"] is Status.REJECTED:
             lines.append("Des is obglehnt.")
+        elif application["status"] is Status.LAPSED:
+            lines.append("Der Antrag is obglaufn.")
         else:
             lines.append("Des is angnommen! 🍻")
         return "\n".join(lines)
@@ -303,12 +350,10 @@ class BeitrittHandlers:
                     call.from_user.full_name,
                     bool(approve),
                 )
-                status = self.outcome(key, admins)
-                if status and self.helper.db.decideApplication(key, status):
-                    application = self.helper.db.getApplication(key)
-                    # before the edit: that one may fail, and nobody gets
-                    # to decide a second time
-                    self.announce_decision(call, application)
+                # before the edit: that one may fail, and nobody gets to
+                # decide a second time
+                self.settle(key, admins, call.from_user)
+                application = self.helper.db.getApplication(key)
             # There may be a second message about it, see /antraege. On that
             # one the buttons go once somebody presses them.
             still_open = application["status"] is Status.OPEN
@@ -325,12 +370,26 @@ class BeitrittHandlers:
                 )
         return True
 
+    def settle(self, key: int, admins: set[int], user) -> None:
+        """! Decides an application if the votes are in
+
+        @param user Whose doing it is, for the admin log
+        """
+        status = self.outcome(key, admins)
+        if status and self.helper.db.decideApplication(key, status):
+            self.announce_decision(
+                user,
+                self.helper.db.getApplication(key),
+            )
+
     def outcome(self, key: int, admins: set[int]) -> Status | None:
         """! What the votes add up to, `None` while it is still undecided
 
         More than half of all admins, not of those who voted. It is turned
         down as soon as the others can no longer bring that together.
         """
+        if not admins:
+            return None
         votes = self.votes_that_count(key, admins)
         in_favour = sum(vote["approve"] for vote in votes)
         against = len(votes) - in_favour
@@ -340,17 +399,16 @@ class BeitrittHandlers:
             return Status.REJECTED
         return None
 
-    def announce_decision(self, call, application: dict) -> None:
+    def announce_decision(self, user, application: dict) -> None:
         approved = application["status"] is Status.APPROVED
         self.helper.log_action(
-            call.from_user,
+            user,
             adminlog.BEITRITT,
             applicant=application["name"],
             approved=approved,
         )
         try:
             if approved:
-                self.lift_ban(application["user_id"])
                 self.send_invitation(application)
             else:
                 self.bot.send_message(
@@ -361,8 +419,9 @@ class BeitrittHandlers:
         except Exception as error:
             logging.exception("could not tell an applicant")
             hint = (
-                "I brauch im Leistungschat des Recht, Nutzer einzuladen. "
-                "Waunn i des hob, kriagt de Person mit /beitreten an Link "
+                "I brauch im Leistungschat des Recht, Nutzer einzuladen, und "
+                "wer scho amoi aussegschmissn wordn is, a des zum Sperren. "
+                "Waunn des passt, kriagt de Person mit /beitreten an Link "
                 "vo mir."
                 if approved
                 else "Bitte sogts es da Person söba."

@@ -132,6 +132,7 @@ class LeistungsBot(
         ("beitreten", {"commands": Commands.BEITRETEN.names}),
         ("show_locations", {"commands": Commands.SHOW_LOCATIONS.names}),
         ("message_command", {"commands": Commands.MESSAGE.names}),
+        ("newcomers", {"content_types": ["new_chat_members"]}),
         # No state filter, on purpose. `state="*"` reads as "in any state",
         # but telebot's StateFilter answers it with
         # `text == "*" and user_state is not None` - so it matches every

@@ -595,11 +595,11 @@ class Helper:
         return member.status == "administrator" or member.status == "creator"
 
     def in_the_leistungschat(self, user_id: int) -> bool:
+        return self.in_the_chat(lc.config["leistungschat_id"], user_id)
+
+    def in_the_chat(self, chat_id, user_id: int) -> bool:
         try:
-            member = self.bot.get_chat_member(
-                lc.config["leistungschat_id"],
-                user_id,
-            )
+            member = self.bot.get_chat_member(chat_id, user_id)
         except ApiTelegramException as error:
             # what telegram says about somebody it never saw in there
             if error.error_code != 400:

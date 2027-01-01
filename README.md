@@ -100,9 +100,10 @@ website links to.
 `/beitreten`, also in a private chat, is how somebody applies to become a
 member; `https://t.me/<bot>?start=beitreten` starts it directly. The
 application is posted in the admin group, where the admins of the leistungschat
-vote on it. It takes more than half of all of them, bots not counted, and it is
-turned down once that is out of reach. `/antraege` posts the undecided ones
-again. Applications, votes and outcomes are kept in the tables `applications`
+vote on it. It takes more than half of those who are in the admin group, bots
+not counted, and it is turned down once that is out of reach. `/antraege`
+posts the undecided ones again, and after 30 days the applicant may replace
+one. Applications, votes and outcomes are kept in the tables `applications`
 and `application_votes`.
 
 A bot cannot add anybody to a group, so an approved applicant gets a link to

@@ -306,6 +306,53 @@ def test_a_former_admins_vote_does_not_count(club):
     assert status(club) is Status.APPROVED
 
 
+def test_admins_outside_the_admin_group_have_no_vote(club):
+    """They never see the application"""
+    set_admins(club, [*ADMINS, 90, 91, 92])
+    club.strangers.update({90, 91, 92})
+    apply(club)
+
+    assert "3 vo 4 Admins" in sent_to(club, support.LEISTUNGSADMIN_ID)[0]
+    approve(club)
+    assert status(club) is Status.APPROVED
+
+
+def test_fewer_admins_can_make_it_a_majority(club):
+    apply(club)
+    vote(club, 1)
+    vote(club, 2)
+    set_admins(club, [1, 2, 3])
+    support.send_command(club, "/antraege", user_id=1)
+
+    assert status(club) is Status.APPROVED
+    assert LINK in sent_to(club, APPLICANT)[-1]
+    support.assert_said(club, "kane offenen")
+
+
+def test_nothing_is_decided_without_admins(club):
+    apply(club)
+    set_admins(club, [])
+    support.send_command(club, "/antraege", user_id=1)
+
+    assert status(club) is Status.OPEN
+
+
+def test_an_application_nobody_decides_can_be_replaced(club):
+    apply(club)
+    club.db.cursor().execute(
+        'UPDATE "applications" SET "created" = ?;',
+        (datetime.now() - timedelta(days=31),),
+    )
+    apply(club, "I bins nuamoi")
+
+    assert [a["text"] for a in club.db.getOpenApplications()] == [
+        "I bins nuamoi",
+    ]
+    assert club.db.getApplication(1)["status"] is Status.LAPSED
+    vote(club, 1)
+    assert "obglaufn" in post(club)
+
+
 def test_open_applications_can_be_posted_again(club):
     apply(club)
     support.send_command(club, "/antraege", user_id=1)
@@ -372,15 +419,22 @@ def test_an_approval_runs_out(club):
     club.bot.approve_chat_join_request.assert_not_called()
 
 
-def test_an_admin_who_was_faster(club):
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError("read timed out"),
+        ApiTelegramException(
+            "approveChatJoinRequest",
+            None,
+            {"error_code": 400, "description": "USER_ALREADY_PARTICIPANT"},
+        ),
+    ],
+)
+def test_somebody_who_is_in_despite_an_error(club, error):
     apply(club)
     approve(club)
     club.strangers.clear()
-    club.bot.approve_chat_join_request.side_effect = ApiTelegramException(
-        "approveChatJoinRequest",
-        None,
-        {"error_code": 400, "description": "USER_ALREADY_PARTICIPANT"},
-    )
+    club.bot.approve_chat_join_request.side_effect = error
     knock(club)
 
     assert status(club) is Status.JOINED
@@ -428,6 +482,35 @@ def test_a_link_that_failed_is_available_later(club):
     club.bot.create_chat_invite_link.side_effect = None
     write(club, "/beitreten")
     assert LINK in sent_to(club, APPLICANT)[-1]
+
+
+def test_a_ban_that_stayed_is_lifted_later(club):
+    club.banned.add(APPLICANT)
+    club.bot.unban_chat_member.side_effect = RuntimeError("no rights")
+    apply(club)
+    approve(club)
+    assert "Sperren" in sent_to(club, support.LEISTUNGSADMIN_ID)[-1]
+    club.bot.create_chat_invite_link.assert_not_called()
+
+    club.bot.unban_chat_member.side_effect = None
+    write(club, "/beitreten")
+    assert club.bot.unban_chat_member.call_count == 2
+    assert LINK in sent_to(club, APPLICANT)[-1]
+
+
+@pytest.mark.parametrize("chat_id", [support.LEISTUNGSCHAT_ID, -5])
+def test_somebody_an_admin_let_in(club, chat_id):
+    apply(club)
+    approve(club)
+    message = support.make_message("", user_id=1, chat_id=chat_id)
+    message.content_type = "new_chat_members"
+    message.new_chat_members = [MagicMock(id=APPLICANT), MagicMock(id=78)]
+    support.send(club, message)
+
+    there = chat_id == support.LEISTUNGSCHAT_ID
+    assert status(club) is (Status.JOINED if there else Status.APPROVED)
+    assert len(club.db.getMembers()) == there
+    support.assert_no_dev_error(club)
 
 
 def test_after_a_no_there_is_a_pause(club):

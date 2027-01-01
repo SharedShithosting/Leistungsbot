@@ -18,6 +18,8 @@ class Status(StrEnum):
     OPEN = "open"
     APPROVED = "approved"
     REJECTED = "rejected"
+    #: never decided, and the applicant wanted to try again
+    LAPSED = "lapsed"
     #: approved, and in the leistungschat since
     JOINED = "joined"
 
