@@ -93,6 +93,7 @@ SNEAKY_CLOSEPOLL = Command(
 )
 PURGE = Command("purge", "Delete a poll", Access.ADMIN)
 HISTORY = Command("history", "Show past leistungstage")
+STATISTIK = Command("statistik", "Show statistics, optionally for one year")
 SENDREMINDER = Command(
     "sendreminder",
     "Remind the chat about a poll",
@@ -141,6 +142,7 @@ ALL: tuple[Command, ...] = (
     SNEAKY_CLOSEPOLL,
     PURGE,
     HISTORY,
+    STATISTIK,
     SENDREMINDER,
     SWITCHEROO,
     ADD_LOCATION,

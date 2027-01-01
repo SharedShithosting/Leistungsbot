@@ -58,6 +58,7 @@ _API_METHODS = {
 SNAPSHOT = b"SQLite format 3\x00-- test snapshot"
 
 POLL_MESSAGE_ID = 555
+TELEGRAM_POLL_ID = "5309876543210987654"
 VENUE_MESSAGE_ID = 554
 
 LOCATION_A = {
@@ -246,7 +247,10 @@ def app(monkeypatch, db, google, tmp_path):
             MagicMock(name=name, side_effect=recorder(name)),
         )
 
-    lb.bot.send_poll.return_value = MagicMock(message_id=POLL_MESSAGE_ID)
+    lb.bot.send_poll.return_value = MagicMock(
+        message_id=POLL_MESSAGE_ID,
+        poll=MagicMock(id=TELEGRAM_POLL_ID),
+    )
     lb.bot.send_venue.return_value = MagicMock(message_id=VENUE_MESSAGE_ID)
 
     # Who telegram calls an administrator of the leistungschat, per user id.

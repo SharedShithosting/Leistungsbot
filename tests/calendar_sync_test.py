@@ -572,6 +572,34 @@ def test_a_closed_poll_is_not(db, calendar, sync):
     assert "Abstimmung" not in calendar.events[event_uid(key)].description
 
 
+def test_a_rating_reaches_the_entry(db, calendar, sync):
+    key = add_leistungstag(db)
+    assert "Bewertung" not in calendar.events[event_uid(key)].description
+
+    db.addUser(42)
+    db.rateLocation("Bar A", 42, 4.25)
+    # leistungs-site parses this line, see CalendarSync.description
+    assert "Bewertung: 4.25/5 (1 Stimme)" in (
+        calendar.events[event_uid(key)].description.splitlines()
+    )
+
+    db.addUser(43)
+    db.rateLocation("Bar A", 43, 3)
+    assert "Bewertung: 3.62/5 (2 Stimmen)" in (
+        calendar.events[event_uid(key)].description.splitlines()
+    )
+
+
+def test_a_rating_leaves_other_locations_alone(db, calendar, sync):
+    add_leistungstag(db, "Bar B")
+    db.addUser(42)
+    calendar.calls.clear()
+
+    db.rateLocation("Bar A", 42, 5)
+
+    assert calendar.calls == []
+
+
 def test_the_description_tells_you_how_to_get_there(db, calendar, sync):
     key = add_leistungstag(db)
 

@@ -29,6 +29,9 @@ A leistungstag has a short life, and a command for every step of it:
   pub, `/closepoll` ends it and `/purge` deletes it entirely.
 * afterwards `/rate_location` records what the pub was worth and `/history`
   looks back at what has already happened.
+* `/statistik` adds it all up - how many leistungstage, the best rated pubs
+  and how many people said they would come. `/statistik 2026` does it for one
+  year.
 
 Three kinds of leistungstag exist - the normal one, the *konkurrenz* poll and
 the *zusatz* poll - which is what `/konkurrenzpoll` and `/zusatzpoll` create.
@@ -45,6 +48,18 @@ copy of the database to the backup chat on sunday morning.
 admin of the leistungschat, or one of the `usernames` from the config.
 `leistungsbot/Commands.py` is where that list lives, and it is the same list
 telegram is given for its command menu.
+
+
+### Votes
+
+Every answer to a leistungstag's poll is written to the database, the yes and
+the no, and a retracted one is taken out again. Telegram only reports a vote
+while it happens, so there is nothing to catch up on: polls published before
+the bot learned this stay without votes, including one that is still open
+during the upgrade.
+
+What is counted is who *said* they were coming. Names are only listed in the
+leistungschat itself, anybody asking from somewhere else gets the numbers.
 
 
 ## Running it
@@ -141,10 +156,13 @@ browser on <https://localhost:3001>.
 ## Calendar
 
 The bot can keep a calendar in step with the leistungstage: publishing one
-creates an entry, closing the poll or moving it to another location updates
-that entry, and purging it takes the entry away again. It hangs off the
-database rather than off the commands, so the scheduler closing a poll on
-its own counts too.
+creates an entry, closing the poll, moving it to another location or rating
+that location updates the entry, and purging it takes the entry away again. It
+hangs off the database rather than off the commands, so the scheduler closing a
+poll on its own counts too.
+
+An entry carries the average rating of its location. If the calendar is public
+so are the ratings, which is where the website gets its list of the best pubs.
 
 At every start the bot also walks the whole `leistungstag` table into the
 calendar, oldest first and in a background thread. That is what gets the

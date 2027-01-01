@@ -9,6 +9,11 @@
 -- documentation and read back as `datetime.date` / `datetime.datetime` by
 -- LeistungsDB.convert. Identifiers stay quoted because `key`, `left` and
 -- `google-place-id` are either keywords or contain a hyphen.
+--
+-- `IF NOT EXISTS` leaves a table that is already there alone, so a column
+-- added to one of these also has to go into ADDED_COLUMNS in
+-- leistungs_db.py. For the same reason nothing else in this file may refer
+-- to such a column: on an old database it does not exist yet at this point.
 
 CREATE TABLE IF NOT EXISTS "locations" (
   "key"             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,7 +33,8 @@ CREATE TABLE IF NOT EXISTS "members" (
   "chat_id" INTEGER   UNIQUE,
   "score"   INTEGER   NOT NULL DEFAULT 0,
   "joined"  TIMESTAMP NOT NULL,
-  "left"    TIMESTAMP
+  "left"    TIMESTAMP,
+  "name"    TEXT
 );
 
 CREATE TABLE IF NOT EXISTS "leistungstag" (
@@ -38,7 +44,10 @@ CREATE TABLE IF NOT EXISTS "leistungstag" (
   "poll_id"  INTEGER NOT NULL,
   "venue_id" INTEGER NOT NULL,
   "type"     INTEGER NOT NULL,
-  "closed"   INTEGER NOT NULL DEFAULT 0
+  "closed"   INTEGER NOT NULL DEFAULT 0,
+  -- `poll_id` is the id of the *message* the poll sits in, this is the id
+  -- of the poll itself. A vote only carries the latter.
+  "telegram_poll_id" TEXT
 );
 
 CREATE INDEX IF NOT EXISTS "leistungstag_location"
@@ -55,10 +64,13 @@ CREATE TABLE IF NOT EXISTS "location_rating" (
 CREATE INDEX IF NOT EXISTS "location_rating_member"
   ON "location_rating" ("member");
 
+-- One row per member who answered the poll, whatever the answer was: no row
+-- means "has not voted", which is not the same as "said no".
 CREATE TABLE IF NOT EXISTS "participants" (
   "key"    INTEGER PRIMARY KEY AUTOINCREMENT,
   "member" INTEGER NOT NULL REFERENCES "members" ("key"),
-  "event"  INTEGER NOT NULL REFERENCES "leistungstag" ("key")
+  "event"  INTEGER NOT NULL REFERENCES "leistungstag" ("key"),
+  "coming" INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE INDEX IF NOT EXISTS "participants_member"

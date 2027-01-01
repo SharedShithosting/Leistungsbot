@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import re
 import sqlite3
+import threading
 from datetime import date
 from datetime import datetime
 from enum import Enum
@@ -34,6 +35,15 @@ from leistungsbot.google_place import Places
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
 
 SCHEMA = Path(__file__).parent / "schema.sql"
+
+#: Columns that joined a table after databases with that table were already
+#: in use. `CREATE TABLE IF NOT EXISTS` does not touch those, so `connect`
+#: adds whatever is missing. (table, column, declaration)
+ADDED_COLUMNS = (
+    ("members", "name", "TEXT"),
+    ("leistungstag", "telegram_poll_id", "TEXT"),
+    ("participants", "coming", "INTEGER NOT NULL DEFAULT 1"),
+)
 
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?")
@@ -64,7 +74,7 @@ class Change(Enum):
 class LeistungsDB:
     def __init__(self):
         self.google = Places()
-        self.mydb = None
+        self.connections = threading.local()
         #: Called with (`Change`, the leistungstag row) after every write to
         #: the table. The calendar sync is the reason this exists - see
         #: `leistungsbot.leistungs_calendar` - and the alternative was for
@@ -99,6 +109,21 @@ class LeistungsDB:
 
     # ────────────────────────────── connection ──────────────────────────────
 
+    @property
+    def mydb(self) -> sqlite3.Connection | None:
+        """! The connection belonging to the calling thread
+
+        sqlite refuses a connection that was opened on another thread, and
+        telebot runs handlers on several. They used to share one attribute
+        and reopen it whenever it turned out to be somebody else's, so two
+        of them at the same moment could pull it out from under each other.
+        """
+        return getattr(self.connections, "mydb", None)
+
+    @mydb.setter
+    def mydb(self, connection: sqlite3.Connection | None) -> None:
+        self.connections.mydb = connection
+
     def path(self) -> Path:
         return Path(lc.config["sqlite"]["path"]).expanduser()
 
@@ -111,11 +136,22 @@ class LeistungsDB:
             self.mydb.execute("PRAGMA foreign_keys = ON;")
             self.mydb.execute("PRAGMA journal_mode = WAL;")
             self.mydb.executescript(SCHEMA.read_text())
+            self.add_missing_columns()
             return True
         except Exception as e:
             self.mydb = None
             logging.error("Error while opening the database: %s", e)
             return False
+
+    def add_missing_columns(self) -> None:
+        """! Brings the tables of an older database up to schema.sql"""
+        for table, column, declaration in ADDED_COLUMNS:
+            columns = self.mydb.execute(f'PRAGMA table_info("{table}");')
+            if column not in [row[1] for row in columns]:
+                self.mydb.execute(
+                    f'ALTER TABLE "{table}" ADD COLUMN '
+                    f'"{column}" {declaration};',
+                )
 
     def is_connected(self) -> bool:
         if self.mydb is None:
@@ -360,6 +396,25 @@ class LeistungsDB:
             "VALUES (?, ?, ?);",
             (location_key, self.getUserKey(user_id), rating),
         )
+        # the rating is part of what a listener says about a leistungstag
+        cursor = self.cursor(dictionary=True)
+        cursor.execute(
+            'SELECT * FROM "leistungstag" WHERE "location" = ?;',
+            (location_key,),
+        )
+        for leistungstag in self.convert(cursor.fetchall()) or []:
+            self.announce(Change.UPDATED, leistungstag)
+
+    def getLocationRating(self, location_key: int) -> tuple[float, int]:
+        """! The average rating of a location and how many people gave one"""
+        cursor = self.cursor()
+        cursor.execute(
+            'SELECT AVG("rating"), COUNT(*) FROM "location_rating" '
+            'WHERE "location" = ?;',
+            (location_key,),
+        )
+        average, count = cursor.fetchone()
+        return average or 0, count
 
     def getAvgLocationRating(self, location_name):
         cursor = self.cursor()
@@ -396,8 +451,13 @@ class LeistungsDB:
         poll_id: int,
         venue_id: int,
         type: int,
+        telegram_poll_id: str = None,
     ) -> int:
         """! Writes a leistungstag down
+
+        @param poll_id The id of the message the poll is in
+        @param telegram_poll_id The id of the poll itself, which is how
+               `recordVote` finds the leistungstag a vote belongs to
 
         @returns The key of the new row, which is what the listeners are
                  told about and what a caller would otherwise have to look
@@ -406,13 +466,15 @@ class LeistungsDB:
         cursor = self.cursor()
         cursor.execute(
             'INSERT INTO "leistungstag" ("location", "date", "poll_id", '
-            '"venue_id", "type") VALUES (?, ?, ?, ?, ?);',
+            '"venue_id", "type", "telegram_poll_id") '
+            "VALUES (?, ?, ?, ?, ?, ?);",
             (
                 self.getLocationKey(location_name),
                 date.date() if isinstance(date, datetime) else date,
                 poll_id,
                 venue_id,
                 int(type),
+                telegram_poll_id,
             ),
         )
         key = cursor.lastrowid
@@ -459,7 +521,17 @@ class LeistungsDB:
         # is gone, and afterwards there is nothing left to tell them about
         leistungstag = self.getLeistungstag(key)
         cursor = self.cursor()
-        cursor.execute('DELETE FROM "leistungstag" WHERE "key" = ?;', (key,))
+        with self.mydb:
+            cursor.execute("BEGIN IMMEDIATE;")
+            # the votes refer to it, so they have to go first
+            cursor.execute(
+                'DELETE FROM "participants" WHERE "event" = ?;',
+                (key,),
+            )
+            cursor.execute(
+                'DELETE FROM "leistungstag" WHERE "key" = ?;',
+                (key,),
+            )
         self.announce(Change.REMOVED, leistungstag)
 
     def getHistory(self, type: int = None, limit: int = 100):
@@ -563,9 +635,11 @@ class LeistungsDB:
     # ────────────────────────────── participants ────────────────────────────
 
     def getParticipants(self, leistungstag_key: int):
+        """! The members who said they are coming"""
         cursor = self.cursor()
         cursor.execute(
-            'SELECT "member" FROM "participants" WHERE "event" = ?;',
+            'SELECT "member" FROM "participants" '
+            'WHERE "event" = ? AND "coming" = 1;',
             (leistungstag_key,),
         )
         return self.convert(cursor.fetchall())
@@ -574,15 +648,57 @@ class LeistungsDB:
         latest = self.getLatest(type)
         return self.getParticipants(latest["key"]) if latest else None
 
-    def addParticipant(self, user_id: int, poll_id: int):
+    def recordVote(
+        self,
+        telegram_poll_id: str,
+        user_id: int,
+        name: str,
+        coming: bool | None,
+    ) -> bool:
+        """! Writes down what somebody answered, replacing what they said before
+
+        Somebody who votes is a member from then on. `addUser` is not used
+        for that on purpose: it would overwrite the private chat id that
+        /rate_location stored.
+
+        @param telegram_poll_id The id of the poll, not of its message
+        @param coming Whether they are coming, `None` for a retracted vote
+
+        @returns Whether the poll belongs to a leistungstag. The preview of
+                 one does not, and neither does one that has been purged.
+        """
         cursor = self.cursor()
-        cursor.execute(
-            'INSERT INTO "participants" ("member", "event") VALUES (?, ?);',
-            (
-                self.getUserKey(user_id),
-                self.getLeistungsTagKeyPollId(poll_id),
-            ),
-        )
+        with self.mydb:
+            cursor.execute("BEGIN IMMEDIATE;")
+            event = cursor.execute(
+                'SELECT "key" FROM "leistungstag" '
+                'WHERE "telegram_poll_id" = ?;',
+                (telegram_poll_id,),
+            ).fetchone()
+            if event is None:
+                return False
+            cursor.execute(
+                'INSERT INTO "members" ("user_id", "name", "joined") '
+                'VALUES (?, ?, ?) ON CONFLICT ("user_id") '
+                'DO UPDATE SET "name" = excluded."name";',
+                (user_id, name, datetime.now()),
+            )
+            member = cursor.execute(
+                'SELECT "key" FROM "members" WHERE "user_id" = ?;',
+                (user_id,),
+            ).fetchone()
+            cursor.execute(
+                'DELETE FROM "participants" '
+                'WHERE "event" = ? AND "member" = ?;',
+                (event[0], member[0]),
+            )
+            if coming is not None:
+                cursor.execute(
+                    'INSERT INTO "participants" ("member", "event", "coming") '
+                    "VALUES (?, ?, ?);",
+                    (member[0], event[0], int(coming)),
+                )
+        return True
 
     # ──────────────────────────────── backup ────────────────────────────────
 

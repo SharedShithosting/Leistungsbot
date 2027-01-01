@@ -71,6 +71,8 @@ PUBS = [
     ("Stüberl Sonnenschein", "Sonnenweg 3, 4020 Linz", 14.283, 48.309),
 ]
 
+NAMES = ("Alma", "Bertl", "Cilli", "Dori", "Ederl", "Fini", "Gustl")
+
 # Telegram user ids are positive and nowhere near this low; group chat ids
 # are negative. Both are obviously fake at a glance.
 MEMBERS = [
@@ -128,12 +130,14 @@ def build(path: Path, seed: int) -> dict[str, int]:
     counts["locations"] = len(PUBS)
 
     # --- members --------------------------------------------------------
-    for user_id, chat_id in MEMBERS:
+    for (user_id, chat_id), name in zip(MEMBERS, NAMES, strict=True):
         db.execute(
-            'INSERT INTO "members" ("user_id", "chat_id", "score", "joined")'
-            " VALUES (?, ?, ?, ?)",
+            'INSERT INTO "members" '
+            '("user_id", "name", "chat_id", "score", "joined")'
+            " VALUES (?, ?, ?, ?, ?)",
             (
                 user_id,
+                name,
                 chat_id,
                 rng.randint(0, 40),
                 as_timestamp(
@@ -155,8 +159,8 @@ def build(path: Path, seed: int) -> dict[str, int]:
     for index, when in enumerate(dates, start=1):
         db.execute(
             'INSERT INTO "leistungstag" '
-            '("location", "date", "poll_id", "venue_id", "type", "closed")'
-            " VALUES (?, ?, ?, ?, ?, ?)",
+            '("location", "date", "poll_id", "venue_id", "type", "closed",'
+            ' "telegram_poll_id") VALUES (?, ?, ?, ?, ?, ?, ?)',
             (
                 rng.choice(visited),
                 as_date(when),
@@ -164,6 +168,7 @@ def build(path: Path, seed: int) -> dict[str, int]:
                 7000 + index,
                 NORMAL if index % 5 else rng.choice([KONKURENZ, ZUSATZ]),
                 1 if when < today else 0,
+                f"fake-poll-{index:03d}",
             ),
         )
     for offset, kind in ((1, NORMAL), (2, NORMAL)):
@@ -192,7 +197,7 @@ def build(path: Path, seed: int) -> dict[str, int]:
             db.execute(
                 'INSERT OR IGNORE INTO "location_rating" '
                 '("location", "member", "rating") VALUES (?, ?, ?)',
-                (location, member, rng.randrange(0, 525, 25)),
+                (location, member, rng.randrange(0, 525, 25) / 100),
             )
             ratings += 1
     counts["location_rating"] = ratings
@@ -204,9 +209,9 @@ def build(path: Path, seed: int) -> dict[str, int]:
             rng.randint(2, 5),
         ):
             db.execute(
-                'INSERT INTO "participants" ("member", "event")'
-                " VALUES (?, ?)",
-                (member, event),
+                'INSERT INTO "participants" ("member", "event", "coming")'
+                " VALUES (?, ?, ?)",
+                (member, event, 1 if rng.random() < 0.8 else 0),
             )
             participants += 1
     counts["participants"] = participants

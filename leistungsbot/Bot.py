@@ -28,6 +28,8 @@ from leistungsbot.handlers.history import HistoryHandlers
 from leistungsbot.handlers.lifecycle import PollLifecycleHandlers
 from leistungsbot.handlers.locations import LocationHandlers
 from leistungsbot.handlers.polls import PollHandlers
+from leistungsbot.handlers.statistik import StatistikHandlers
+from leistungsbot.handlers.votes import VoteHandlers
 from leistungsbot.states import LeistungsState
 from leistungsbot.states import UserContext
 
@@ -50,6 +52,8 @@ class LeistungsBot(
     PollLifecycleHandlers,
     LocationHandlers,
     HistoryHandlers,
+    StatistikHandlers,
+    VoteHandlers,
     AdminHandlers,
     CallbackHandlers,
 ):
@@ -85,6 +89,7 @@ class LeistungsBot(
             {"commands": Commands.REMOVE_LOCATION.names},
         ),
         ("history", {"commands": Commands.HISTORY.names}),
+        ("statistik", {"commands": Commands.STATISTIK.names}),
         ("rate_location_handler", {"commands": Commands.RATE_LOCATION.names}),
         ("show_locations", {"commands": Commands.SHOW_LOCATIONS.names}),
         ("message_command", {"commands": Commands.MESSAGE.names}),
@@ -227,6 +232,12 @@ class LeistungsBot(
             self.unhandled_callback,
             func=None,
         )
+
+        # Not `register_poll_answer_handler`: that hands every vote to a pool
+        # of threads, and a vote carries nothing that says which one came
+        # first. Changing your mind is two votes in a row, so they have to be
+        # written in the order telegram delivered them.
+        bot.process_new_poll_answer = self.poll_answers
 
         for handler, kwargs in self.MESSAGE_HANDLERS:
             function = getattr(self, handler)

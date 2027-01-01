@@ -290,10 +290,19 @@ class CalendarSync:
         )
 
     def description(self, leistungstag: dict, info: dict) -> str:
-        """! The body of the entry: how to reach the place, and the poll"""
+        """! The body of the entry: how to reach the place, and the poll
+
+        The website reads the rating back out of the public calendar to
+        rank the locations, so the "Bewertung" line is an interface:
+        changing how it is spelled breaks bestenliste.js in leistungs-site.
+        """
         lines = [
             value for value in (info.get("phone"), info.get("url")) if value
         ]
+        average, count = self.db.getLocationRating(leistungstag["location"])
+        if count:
+            voices = "Stimme" if count == 1 else "Stimmen"
+            lines.append(f"Bewertung: {average:.2f}/5 ({count} {voices})")
         if not leistungstag["closed"]:
             lines.append("Die Abstimmung läuft noch.")
         return "\n".join(lines)
