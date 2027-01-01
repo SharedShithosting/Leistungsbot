@@ -746,7 +746,7 @@ async function pay(member, year, draw) {
   // it is written down, whether the list can be loaded or not
   const redraw = () => draw().catch(() => toast("De Listn is nimma aktuell, moch s' numoi auf.", true));
   await redraw();
-  const mistaken = () => ask(done, h("p", {}, "Passt des so?"), [["undo", "Des woa a Irrtum", "bad"], ["ok", "Passt"]]);
+  const mistaken = () => ask(done, h("p", {}, "Passt des so?"), [["undo", "Na, des woa a Irrtum", "bad"], ["ok", "Passt"]], null);
   // only here it can be taken back, so this stays until that has worked
   while ((await mistaken()) === "undo") {
     try {

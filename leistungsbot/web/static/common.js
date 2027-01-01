@@ -52,9 +52,10 @@ export function toast(text, bad = false) {
 
 /**
  * Asks before something that cannot be taken back.
+ * @param no the button that does nothing, null if that is among the others
  * @returns the value of the button, or null
  */
-export function ask(title, body, buttons) {
+export function ask(title, body, buttons, no = "Na") {
   return new Promise((resolve) => {
     const dialog = h(
       "dialog",
@@ -69,7 +70,7 @@ export function ask(title, body, buttons) {
       h(
         "div",
         { className: "row end" },
-        h("button", { type: "button", className: "quiet", onclick: () => dialog.close("") }, "Na"),
+        no && h("button", { type: "button", className: "quiet", onclick: () => dialog.close("") }, no),
         buttons.map(([value, label, className]) =>
           h("button", { type: "button", className, onclick: () => dialog.close(value) }, label),
         ),
