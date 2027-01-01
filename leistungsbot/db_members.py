@@ -28,20 +28,28 @@ class MemberTables:
 
     # ──────────────────────────────── members ───────────────────────────────
 
-    def rememberMember(self, user_id: int, name: str) -> int:
+    def rememberMember(
+        self,
+        user_id: int,
+        name: str,
+        seen: bool = True,
+    ) -> int:
         """! Makes sure somebody is in the table, under their current name
 
         Says nothing about whether they are still a member: somebody who
         left may still press a button.
 
+        @param seen Whether it is them who did something just now
         @returns The key of the member
         """
         cursor = self.cursor()
+        now = datetime.now()
         cursor.execute(
-            'INSERT INTO "members" ("user_id", "name", "joined") '
-            'VALUES (?, ?, ?) ON CONFLICT ("user_id") '
-            'DO UPDATE SET "name" = excluded."name";',
-            (user_id, name, datetime.now()),
+            'INSERT INTO "members" ("user_id", "name", "joined", '
+            '"last_seen") VALUES (?, ?, ?, ?) ON CONFLICT ("user_id") '
+            'DO UPDATE SET "name" = excluded."name", "last_seen" = '
+            'COALESCE(excluded."last_seen", "last_seen");',
+            (user_id, name, now, now if seen else None),
         )
         return cursor.execute(
             'SELECT "key" FROM "members" WHERE "user_id" = ?;',
@@ -249,12 +257,54 @@ class MemberTables:
             ),
         )
 
-    def getAdminLog(self, limit: int) -> list[dict]:
-        """! The last entries, newest first"""
+    def noteSeen(self, user_id: int) -> None:
+        """! Somebody wrote to the bot, which does not make them a member"""
+        self.cursor().execute(
+            'UPDATE "members" SET "last_seen" = ? WHERE "user_id" = ?;',
+            (datetime.now(), user_id),
+        )
+
+    def getAdminLogFilters(self) -> dict:
+        """! Which actions there are in the log, and by whom"""
+        cursor = self.cursor()
+        actions = cursor.execute(
+            'SELECT DISTINCT "action" FROM "admin_log" ORDER BY "action";',
+        ).fetchall()
+        people = cursor.execute(
+            'SELECT "user_id", "name" FROM "admin_log" WHERE "key" IN '
+            '(SELECT MAX("key") FROM "admin_log" GROUP BY "user_id") '
+            'AND "user_id" IS NOT NULL ORDER BY "name" COLLATE NOCASE;',
+        ).fetchall()
+        return {
+            "actions": [action for (action,) in actions],
+            "people": [{"user_id": key, "name": name} for key, name in people],
+        }
+
+    def getAdminLog(
+        self,
+        limit: int,
+        action: str | None = None,
+        user_id: int | None = None,
+        before: int | None = None,
+    ) -> list[dict]:
+        """! The last entries, newest first
+
+        @param user_id Who did it, 0 for the scheduler
+        @param before Only entries older than the one with this key
+        """
         cursor = self.cursor(dictionary=True)
         cursor.execute(
-            'SELECT * FROM "admin_log" ORDER BY "key" DESC LIMIT ?;',
-            (limit,),
+            'SELECT * FROM "admin_log" '
+            'WHERE (:action IS NULL OR "action" = :action) '
+            'AND (:user IS NULL OR COALESCE("user_id", 0) = :user) '
+            'AND (:before IS NULL OR "key" < :before) '
+            'ORDER BY "key" DESC LIMIT :limit;',
+            {
+                "action": action,
+                "user": user_id,
+                "before": before,
+                "limit": limit,
+            },
         )
         entries = self.convert(cursor.fetchall()) or []
         for entry in entries:

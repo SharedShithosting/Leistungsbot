@@ -1,11 +1,32 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import os
 import sys
 
 import confuse
 import platformdirs
+
+
+class EachOf(confuse.Template):
+    """! A list whose items `kind` can read, or just one of them"""
+
+    def __init__(self, kind, name: str) -> None:
+        super().__init__()
+        self.kind = kind
+        self.name = name
+
+    def convert(self, value, view):
+        items = value if isinstance(value, (list, tuple)) else [value]
+        found = []
+        for item in " ".join(str(item) for item in items).split():
+            try:
+                found.append(self.kind(item))
+            except ValueError:
+                self.fail(f"{item!r} is not {self.name}", view, True)
+        return tuple(found)
+
 
 template = {
     "sqlite": {
@@ -25,7 +46,22 @@ template = {
     "leistungschat_id": [int, str],
     "leistungsadmin_id": [int, str],
     "backupchat_id": confuse.Optional([int, str]),
-    "usernames": confuse.StrSeq(),
+    # who runs the bot, as telegram user ids
+    "owner_ids": confuse.Optional(EachOf(int, "a telegram user id")),
+    # the same by name, for as long as there are no ids. Deprecated: somebody
+    # else can get hold of a name.
+    "usernames": confuse.Optional(confuse.StrSeq(), default=()),
+    # whether the bot only stays in the chats it is meant to be in, or in all
+    # except for some. See leistungsbot.handlers.gruppen.
+    "group_mode": confuse.Optional(
+        confuse.Choice(["whitelist", "blacklist"]),
+        default="whitelist",
+    ),
+    # from where the owner console can be opened, like 192.168.0.0/16. From
+    # everywhere without it.
+    "console_networks": confuse.Optional(
+        EachOf(ipaddress.ip_network, "a network"),
+    ),
     # how many seats to reserve on top of the yes votes
     "reservation_margin": confuse.Optional(int, default=0),
     # euros per year, without it there are no membership fees

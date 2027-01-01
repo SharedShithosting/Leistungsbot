@@ -63,6 +63,8 @@ _API_METHODS = {
     "create_chat_invite_link",
     "approve_chat_join_request",
     "unban_chat_member",
+    "leave_chat",
+    "send_chat_action",
 }
 
 SNAPSHOT = b"SQLite format 3\x00-- test snapshot"
@@ -169,6 +171,9 @@ def db() -> MagicMock:
     # without suggestions, so that the keyboards stay predictable
     db.getWishlist.return_value = []
     db.getMissingVoters.return_value = None
+    # no owner has decided about anybody
+    db.getAccess.return_value = None
+    db.getAccessList.return_value = {}
     db.getParticipants.return_value = None
     db.getLeistungsTags.return_value = [make_leistungstag()]
     db.getLeistungstageByDate.return_value = [make_leistungstag()]

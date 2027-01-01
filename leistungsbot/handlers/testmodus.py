@@ -188,6 +188,7 @@ class TestmodusHandlers:
 
     def route_messages(self, messages) -> None:
         for message in messages:
+            self.note_seen(message.from_user)
             with self.routing:
                 self.route_message(message)
 
@@ -219,6 +220,7 @@ class TestmodusHandlers:
 
     def route_callbacks(self, calls) -> None:
         for call in calls:
+            self.note_seen(call.from_user)
             with self.routing:
                 self.route_callback(call)
 

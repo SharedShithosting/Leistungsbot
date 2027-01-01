@@ -22,6 +22,8 @@ from urllib.parse import parse_qsl
 
 #: The page gets its proof once, when it is opened
 MINI_APP_LASTS = timedelta(hours=12)
+#: The login of the owner console is used right away, and only once
+LOGIN_LASTS = timedelta(minutes=5)
 #: How far telegram's clock may be ahead of this one
 CLOCK_SKEW = timedelta(minutes=1)
 
@@ -58,6 +60,30 @@ def mini_app_user(init_data: str, token: str, now: datetime) -> User | None:
     except ValueError:
         return None
     return user_from(user)
+
+
+def widget_user(signed, token: str, now: datetime) -> User | None:
+    """! Who logged in with the Telegram Login Widget
+
+    https://core.telegram.org/widgets/login#checking-authorization
+
+    The key is another one than for the mini app, so neither proof can be
+    used for the other.
+
+    @param signed What the widget has sent, as strings
+    @returns `None` unless it is genuine and recent
+    """
+    if not isinstance(signed, dict) or not all(
+        isinstance(text, str) for text in signed.values()
+    ):
+        return None
+    key = hashlib.sha256(token.encode()).digest()
+    if not is_genuine(signed, key) or not is_recent(signed, now, LOGIN_LASTS):
+        return None
+    try:
+        return user_from({**signed, "id": int(signed.get("id", ""))})
+    except ValueError:
+        return None
 
 
 def is_genuine(signed: dict[str, str], key: bytes) -> bool:

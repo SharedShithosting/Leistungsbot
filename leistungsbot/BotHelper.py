@@ -600,7 +600,12 @@ class Helper:
         not always the author of one. An inline button sits on a message the
         bot itself sent, so a callback has to pass `call.from_user.id` - see
         `sender_has_permission` and #99.
+
+        What an owner has decided in the console comes first.
         """
+        decided = self.db.getAccess(user_id)
+        if decided is not None:
+            return decided
         member = self.bot.get_chat_member(
             lc.config["leistungschat_id"],
             user_id,

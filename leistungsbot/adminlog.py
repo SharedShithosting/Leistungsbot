@@ -46,6 +46,10 @@ RESERVED = "reserviert"
 JAHRESLEISTUNGSTAG = "jahresleistungstag"
 #: The vote that decided about an application
 BEITRITT = "beitritt"
+#: What only the owner console does, and the bot leaving a group by itself
+LOGIN = "konsole"
+ACCESS = "zugriff"
+GROUP = "gruppe"
 
 
 def describe(entry: dict, dateformat: str) -> str:

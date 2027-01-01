@@ -31,6 +31,7 @@ from enum import auto
 from pathlib import Path
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot.db_access import AccessTables
 from leistungsbot.db_applications import ApplicationTables
 from leistungsbot.db_locations import VISITED
 from leistungsbot.db_locations import LocationTables
@@ -50,6 +51,7 @@ SCHEMA = Path(__file__).parent / "schema.sql"
 #: adds whatever is missing. (table, column, declaration)
 ADDED_COLUMNS = (
     ("members", "name", "TEXT"),
+    ("members", "last_seen", "TIMESTAMP"),
     ("locations", "closed_down", "INTEGER NOT NULL DEFAULT 0"),
     ("locations", "added_by", "INTEGER"),
     ("locations", "added_at", "TIMESTAMP"),
@@ -91,6 +93,7 @@ class LeistungsDB(
     LocationTables,
     MemoryTables,
     PaymentTables,
+    AccessTables,
 ):
     def __init__(self, file: Path | None = None):
         """! @param file Another database than the configured one. It has to

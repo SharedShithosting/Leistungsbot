@@ -1,0 +1,192 @@
+/* A desk, not a phone: one wide column with tables. Small screens get the
+   same tables as cards. */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  padding: 12px max(16px, calc(50vw - 560px));
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+header:empty {
+  display: none;
+}
+
+header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+
+header nav button {
+  background: none;
+  color: var(--text);
+  padding: 8px 12px;
+}
+
+header nav button[aria-current] {
+  color: var(--link);
+  box-shadow: inset 0 -3px 0 var(--link);
+  border-radius: 0;
+}
+
+main {
+  max-width: 1120px;
+  margin: auto;
+  padding: 20px 16px 90px;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.login {
+  margin: 12vh auto 0;
+  max-width: 380px;
+  justify-items: center;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+th {
+  white-space: nowrap;
+  text-align: left;
+  font-size: 0.85rem;
+  color: var(--hint);
+}
+
+th,
+td {
+  padding: 10px 12px 10px 0;
+  vertical-align: middle;
+}
+
+tr + tr > *,
+tbody > tr:first-child > * {
+  border-top: 1px solid var(--line);
+}
+
+td.number,
+th.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+td strong {
+  margin-right: 8px;
+}
+
+td .hint {
+  display: block;
+}
+
+td select {
+  min-width: 190px;
+}
+
+tr.past {
+  color: var(--hint);
+}
+
+.tag {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: color-mix(in srgb, var(--hint) 16%, transparent);
+}
+
+.tag.bad {
+  color: var(--bad);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  header {
+    justify-content: space-between;
+  }
+
+  header nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  header nav button {
+    flex: auto;
+    padding: 8px 4px;
+  }
+
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  table,
+  tbody {
+    display: block;
+  }
+
+  tr {
+    display: grid;
+    gap: 6px;
+    padding: 12px 0;
+  }
+
+  tr + tr > *,
+  tbody > tr:first-child > * {
+    border-top: 0;
+  }
+
+  tr + tr {
+    border-top: 1px solid var(--line);
+  }
+
+  td,
+  td.number {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 0;
+    text-align: left;
+  }
+
+  td:empty {
+    display: none;
+  }
+
+  td[data-label]::before {
+    content: attr(data-label);
+    color: var(--hint);
+    font-size: 0.85rem;
+  }
+
+  td .hint {
+    flex-basis: 100%;
+  }
+}

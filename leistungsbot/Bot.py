@@ -24,6 +24,7 @@ from telegram_bot_calendar import DetailedTelegramCalendar
 from leistungsbot import Commands
 from leistungsbot import health
 from leistungsbot import leistungs_config as lc
+from leistungsbot import owners
 from leistungsbot.BotHelper import Helper
 from leistungsbot.BotScheduler import Scheduler
 from leistungsbot.handlers.admin import AdminHandlers
@@ -34,6 +35,7 @@ from leistungsbot.handlers.bewertung import BewertungHandlers
 from leistungsbot.handlers.callbacks import CallbackHandlers
 from leistungsbot.handlers.fotos import FotoHandlers
 from leistungsbot.handlers.general import GeneralHandlers
+from leistungsbot.handlers.gruppen import GruppenHandlers
 from leistungsbot.handlers.history import HistoryHandlers
 from leistungsbot.handlers.inline import InlineHandlers
 from leistungsbot.handlers.jahres import JahresHandlers
@@ -98,6 +100,7 @@ class LeistungsBot(
     InlineHandlers,
     BeitrittHandlers,
     AppHandlers,
+    GruppenHandlers,
     AdminHandlers,
     TestmodusHandlers,
     CallbackHandlers,
@@ -226,6 +229,10 @@ class LeistungsBot(
         self.scheduler = Scheduler(self.bot, self.helper)
         #: Who is testing at the moment, by private chat
         self.sandboxes: dict[int, Sandbox] = {}
+        #: There is none before `start_watchdog`
+        self.watchdog: health.Watchdog | None = None
+        #: Until when somebody counts as seen, by user
+        self.seen: dict[int, float] = {}
         self.route_updates()
 
     def set_up(self, bot: telebot.TeleBot, helper: Helper) -> None:
@@ -336,6 +343,7 @@ class LeistungsBot(
 
         bot.register_inline_handler(self.inline_query, func=lambda query: True)
         bot.register_chat_join_request_handler(self.join_request)
+        bot.register_my_chat_member_handler(self.chat_changed)
 
         # No `register_poll_answer_handler`: that hands every vote to a pool
         # of threads, and a vote carries nothing that says which one came
@@ -455,6 +463,7 @@ class LeistungsBot(
     def start_watchdog(self) -> None:
         watchdog = health.Watchdog(self.on_hang)
         self.watch_polling(watchdog)
+        self.watchdog = watchdog
         self.scheduler.on_tick = lambda: watchdog.beat("scheduler")
         watchdog.start()
 
@@ -573,6 +582,7 @@ def main():
     args = parser.parse_args()
     lc.set_args(args, dots=True)
     print("Starting LeistungsBot")
+    owners.warn_about_names()
     lb = LeistungsBot()
     lb.publish_commands()
     lb.sweep_scratch_files()

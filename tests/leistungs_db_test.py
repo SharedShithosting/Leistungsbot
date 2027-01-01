@@ -74,9 +74,11 @@ def test_a_new_file_gets_the_whole_schema(db):
     tables, views = db.getTables()
 
     assert tables == [
+        "access",
         "admin_log",
         "application_votes",
         "applications",
+        "chats",
         "criterion_rating",
         "leistungstag",
         "leistungstag_photos",

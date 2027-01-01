@@ -41,7 +41,7 @@ class Access(Enum):
     PUBLIC = "public"
     #: an administrator of the leistungschat, via ``sender_has_permission``
     ADMIN = "admin"
-    #: a username from the ``usernames`` config key, the maintenance commands
+    #: somebody from ``leistungsbot.owners``, the maintenance commands
     OWNER = "owner"
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from leistungsbot import actions
 from leistungsbot import leistungs_config as lc
+from leistungsbot import owners
 
 
 class AdminHandlers:
@@ -17,7 +18,7 @@ class AdminHandlers:
 
     def showIds(self, message):
         try:
-            if message.from_user.username in lc.config["usernames"]:
+            if owners.is_owner(message.from_user):
                 # the mode used to be "r " - with a trailing space, which is
                 # not a valid mode, so this raised ValueError every time and
                 # the command had never once sent anything
@@ -33,7 +34,7 @@ class AdminHandlers:
 
     def stats(self, message):
         try:
-            if message.from_user.username in lc.config["usernames"]:
+            if owners.is_owner(message.from_user):
                 print("Sending Stats To Owner")
                 with open("joined_groups.txt") as file:
                     group_ids = []
@@ -62,7 +63,7 @@ class AdminHandlers:
 
     def ViewTheLogsFile(self, message):
         try:
-            if message.from_user.username in lc.config["usernames"]:
+            if owners.is_owner(message.from_user):
                 print("Owner Asked For The Logs!")
                 file = open("POLL_LOGS.txt")
                 self.bot.send_document(
