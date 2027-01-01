@@ -33,6 +33,11 @@ backupchat_id: "your-backup-channel-id"
 # membership_fee: "20"
 # fee_reminder: true
 
+# Optional. The mini app: the https address it is reached at, which a reverse
+# proxy has to pass on to port 8080, and how many of them there are.
+# webapp_url: "https://app.example.com"
+# web_proxies: 1
+
 # Optional: keep a calendar in step with the leistungstage. Needs a google
 # service account whose json key is at `credentials`, and the calendar has
 # to be shared with that account's email address ("make changes to events").

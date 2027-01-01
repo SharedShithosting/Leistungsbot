@@ -5,6 +5,10 @@ services:
     environment:
       # the times of the reminders, and when an evening is over
       - TZ=Europe/Vienna
+    # For the web pages, once webapp_url is set. Only for a reverse proxy on
+    # this machine, which has to add the https.
+    # ports:
+    #   - 127.0.0.1:8080:8080
     volumes:
       - ./BotConfig.yml:/config/BotConfig.yml:ro
       - leistungsdata:/data

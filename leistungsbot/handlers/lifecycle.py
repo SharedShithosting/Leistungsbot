@@ -13,8 +13,8 @@ from datetime import datetime
 
 import telebot
 
+from leistungsbot import actions
 from leistungsbot import assets
-from leistungsbot import leistungs_config as lc
 from leistungsbot.states import LeistungsState
 
 #: Asked from three places in `send_reminder` - straight away, after a date
@@ -269,18 +269,7 @@ class PollLifecycleHandlers:
 
         else:
             lt = context.leistungstag
-            self.helper.db.switchLeistungstagLocation(
-                lt.key,
-                lt.location,
-                info.key,
-            )
-            self.helper.log_action(
-                message.from_user,
-                "switcheroo",
-                lt.key,
-                old=self.helper.db.getLocationName(lt.location),
-                new=info.name,
-            )
+            actions.switch_location(self.helper, message.from_user, lt, info)
 
             self.bot.send_message(
                 message.chat.id,
@@ -294,63 +283,20 @@ class PollLifecycleHandlers:
         self,
         message,
         leistungstag_key,
-        user_id: int | None = None,
-    ) -> bool:
+        user: telebot.types.User | None = None,
+    ) -> None:
         """! Sends the reminder for `leistungstag_key`
 
         @param message Where to answer
         @param leistungstag_key Which leistungstag to remind about
-        @param user_id Who asked, when that is not the author of `message`
+        @param user Who asked, when that is not the author of `message`
 
-        `user_id` has to be passed from a callback: the message the button
+        `user` has to be passed from a callback: the message the button
         sits on was sent by the bot, so checking its author asks whether the
         bot is an administrator. See #99.
-
-        @returns Whether a reminder went out
         """
-        if user_id is None:
-            user_id = message.from_user.id
-        if not self.helper.user_has_permission(user_id):
-            self.bot.reply_to(
-                message,
-                "Diese Funktion ist nicht für den Pöbel gedacht.",
-            )
-            return False
-
-        leistungstag = self.helper.db.getLeistungstag(leistungstag_key)
-        if not self.helper.remind(
-            leistungstag,
-            "Reminder. Morgen wird reserviert. Letzte Chance zum Abstimmen 🗳️",
-        ):
-            self.bot.send_message(
-                message.chat.id,
-                "Do hom scho olle obgstimmt, do brauchts kan Reminder.",
-            )
-            return False
-        self.bot.send_message(message.chat.id, "Da Reminder is draußen!")
-        return True
-
-    def process_closepoll(
-        self,
-        message: telebot.types.Message,
-        leistungstag_key: int,
-        sneaky: bool = False,
-        user_id: int | None = None,
-    ) -> None:
-        """! Ends the voting for `leistungstag_key`
-
-        @param message Where to answer
-        @param leistungstag_key Which poll to close
-        @param sneaky Close it without telling the leistungschat
-        @param user_id Who asked, when that is not the author of `message`
-
-        The check here used to be commented out as "does not work when in
-        callback" - it did not, because it was handed the message the button
-        sits on, which the bot sent. Hence `user_id`. See #99.
-        """
-        if user_id is None:
-            user_id = message.from_user.id
-        if not self.helper.user_has_permission(user_id):
+        user = user or message.from_user
+        if not self.helper.user_has_permission(user.id):
             self.bot.reply_to(
                 message,
                 "Diese Funktion ist nicht für den Pöbel gedacht.",
@@ -358,27 +304,43 @@ class PollLifecycleHandlers:
             return
 
         leistungstag = self.helper.db.getLeistungstag(leistungstag_key)
-        self.helper.db.closeLeistungstag(leistungstag_key)
-        try:
-            self.bot.stop_poll(
-                lc.config["leistungschat_id"],
-                leistungstag.poll_id,
-            )
-        except BaseException:
-            pass
-        try:
-            self.bot.unpin_chat_message(
-                lc.config["leistungschat_id"],
-                leistungstag.poll_id,
-            )
-        except BaseException:
-            pass
-        if not sneaky:
+        if not actions.remind(self.helper, user, leistungstag):
             self.bot.send_message(
-                lc.config["leistungschat_id"],
-                "Schluss, aus, vorbei die Wahl is glaufen und für de de abgstimmt haben is a Platzerl reserviert.",
-                reply_to_message_id=leistungstag.poll_id,
+                message.chat.id,
+                "Do hom scho olle obgstimmt, do brauchts kan Reminder.",
             )
+            return
+        self.bot.send_message(message.chat.id, "Da Reminder is draußen!")
+
+    def process_closepoll(
+        self,
+        message: telebot.types.Message,
+        leistungstag_key: int,
+        sneaky: bool = False,
+        user: telebot.types.User | None = None,
+    ) -> None:
+        """! Ends the voting for `leistungstag_key`
+
+        @param message Where to answer
+        @param leistungstag_key Which poll to close
+        @param sneaky Close it without telling the leistungschat
+        @param user Who asked, when that is not the author of `message`
+
+        The check here used to be commented out as "does not work when in
+        callback" - it did not, because it was handed the message the button
+        sits on, which the bot sent. Hence `user`. See #99.
+        """
+        user = user or message.from_user
+        if not self.helper.user_has_permission(user.id):
+            self.bot.reply_to(
+                message,
+                "Diese Funktion ist nicht für den Pöbel gedacht.",
+            )
+            return
+
+        leistungstag = self.helper.db.getLeistungstag(leistungstag_key)
+        actions.close(self.helper, user, leistungstag, sneaky)
+        if not sneaky:
             self.bot.send_message(
                 message.chat.id,
                 "De Poll is zua. I hoff für dich d Reservierung is scho erledigt!",

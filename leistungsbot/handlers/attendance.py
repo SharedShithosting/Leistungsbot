@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from leistungsbot import actions
 from leistungsbot import adminlog
 from leistungsbot import leistungs_config as lc
 from leistungsbot import leistungs_punkte
@@ -84,19 +85,10 @@ class AttendanceHandlers:
         return True
 
     def press_noshow_done(self, call, event) -> bool:
-        attendance = self.helper.db.getAttendance(event)
-        leistungstag = self.helper.db.getLeistungstag(event)
-        self.helper.log_action(
+        actions.log_attendance(
+            self.helper,
             call.from_user,
-            "noshow",
-            event,
-            no_show=[
-                m["name"] for m in attendance if m["coming"] and not m["came"]
-            ],
-            unannounced=[
-                m["name"] for m in attendance if m["came"] and not m["coming"]
-            ],
-            location=self.helper.db.getLocationName(leistungstag.location),
+            self.helper.db.getLeistungstag(event),
         )
         return False
 

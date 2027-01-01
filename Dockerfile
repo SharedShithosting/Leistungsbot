@@ -62,6 +62,10 @@ ENV LEISTUNGSBOT_CONFIG_FILE="/config/BotConfig.yml"
 # the database is a file now, keep it on a volume
 ENV LEISTUNGSBOT_SQLITE__PATH="/data/leistungs_db.sqlite"
 VOLUME /data
+# only used once there is a webapp_url. What reaches it from outside of the
+# container is up to whoever publishes the port.
+ENV LEISTUNGSBOT_WEB_HOST="0.0.0.0"
+EXPOSE 8080
 
 # see leistungsbot/health.py, which also restarts a bot that hangs
 HEALTHCHECK --interval=1m --timeout=10s --start-period=2m \

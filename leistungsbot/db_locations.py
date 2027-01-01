@@ -61,6 +61,15 @@ class LocationTables:
             (location,),
         ).fetchone()[0]
 
+    def getVotedLocations(self, user_id: int) -> set[int]:
+        """! The keys of the locations somebody wants to go to"""
+        rows = self.cursor().execute(
+            'SELECT "location" FROM "location_votes" WHERE "member" = '
+            '(SELECT "key" FROM "members" WHERE "user_id" = ?);',
+            (user_id,),
+        )
+        return {row[0] for row in rows}
+
     def toggleLocationVote(self, location: int, member: int) -> bool:
         """! @returns Whether the member wants to go there now"""
         cursor = self.cursor()

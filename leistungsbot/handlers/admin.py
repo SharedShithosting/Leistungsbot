@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from leistungsbot import actions
 from leistungsbot import leistungs_config as lc
 
 
@@ -90,7 +91,6 @@ class AdminHandlers:
                 return
 
             self.bot.reply_to(message, "I grab da de Datenbank zaum ...")
-            self.helper.send_backup(message.chat.id)
-            self.helper.log_action(message.from_user, "backup")
+            actions.backup(self.helper, message.from_user, message.chat.id)
         except Exception as error:
             self.helper.report_error(message, error)

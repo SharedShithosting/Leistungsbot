@@ -78,6 +78,7 @@ class GeneralHandlers:
                 self.rate_from_link(message)
                 or self.contact_from_link(message)
                 or self.application_from_link(message)
+                or self.app_from_link(message)
             ):
                 return
         except Exception as error:
@@ -292,31 +293,3 @@ class GeneralHandlers:
 
     def process_send_nudes(self, chat_id):
         self.helper.send_nude(chat_id)
-
-    def process_generic_leistungsmessage(
-        self,
-        original_message: telebot.types.Message,
-        leistungstag_id,
-    ):
-        # line by line, a message may have more than one
-        text = original_message.text.strip().split(maxsplit=1)[1]
-        msg = "\n".join(" ".join(line.split()) for line in text.splitlines())
-
-        if leistungstag_id is not None:
-            leistungstag = self.helper.db.getLeistungstag(leistungstag_id)
-            self.bot.send_message(
-                lc.config["leistungschat_id"],
-                msg,
-                reply_to_message_id=leistungstag.poll_id,
-            )
-        else:
-            self.bot.send_message(lc.config["leistungschat_id"], msg)
-
-        print(
-            f'User {original_message.from_user.username} sent generic message "{msg}"',
-        )
-
-        self.bot.delete_state(
-            original_message.from_user.id,
-            original_message.chat.id,
-        )

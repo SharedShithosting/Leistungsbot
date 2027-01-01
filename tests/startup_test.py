@@ -224,3 +224,12 @@ def test_the_backup_chat_is_optional():
     """It has to stay optional, or an existing deployment would start
     posting its database somewhere the moment it upgrades."""
     assert lc.config.get("backupchat_id") in (None, "")
+
+
+def test_the_web_pages_come_after_the_testing_mode(monkeypatch, started):
+    """Until it is back, somebody in there would do something real"""
+    run_main(monkeypatch)
+
+    order = [name for name, *_ in started.method_calls]
+
+    assert order.index("resume_tests") < order.index("start_web")

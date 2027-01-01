@@ -286,6 +286,9 @@ class TestBot(telebot.TeleBot):
     def delete_my_commands(self, **kwargs):
         return True
 
+    def set_chat_menu_button(self, **kwargs):
+        return True
+
     # ─────────────────────────── only asks telegram ─────────────────────────
 
     def get_me(self):

@@ -1,0 +1,88 @@
+# #############################################################################
+#  "THE BEER-WARE LICENSE" (Revision 42):                                     #
+#  @eckphi wrote this file. As long as you retain this notice you             #
+#  can do whatever you want with this stuff. If we meet some day, and you think
+#  this stuff is worth it, you can buy me a beer in return Poul-Henning Kamp  #
+# #############################################################################
+"""Who somebody is, going by what telegram has signed.
+
+Nothing else a browser sends is to be believed. The signature is made with
+the bot token, which only telegram and the bot know.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from datetime import timedelta
+from urllib.parse import parse_qsl
+
+#: The page gets its proof once, when it is opened
+MINI_APP_LASTS = timedelta(hours=12)
+#: How far telegram's clock may be ahead of this one
+CLOCK_SKEW = timedelta(minutes=1)
+
+
+@dataclass(frozen=True)
+class User:
+    """! Like the one of telebot, as far as `leistungsbot.actions` cares"""
+
+    id: int
+    full_name: str
+
+
+def mini_app_user(init_data: str, token: str, now: datetime) -> User | None:
+    """! Who opened the mini app
+
+    https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
+
+    @param init_data `Telegram.WebApp.initData`, as it is
+    @returns `None` unless it is genuine and recent
+    """
+    fields = parse_qsl(init_data, keep_blank_values=True)
+    signed = dict(fields)
+    if len(signed) != len(fields):
+        return None
+    key = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+    if not is_genuine(signed, key) or not is_recent(
+        signed,
+        now,
+        MINI_APP_LASTS,
+    ):
+        return None
+    try:
+        user = json.loads(signed.get("user", "null"))
+    except ValueError:
+        return None
+    return user_from(user)
+
+
+def is_genuine(signed: dict[str, str], key: bytes) -> bool:
+    """! @param signed Everything telegram sent, with the `hash`"""
+    text = "\n".join(
+        f"{name}={signed[name]}" for name in sorted(signed) if name != "hash"
+    )
+    expected = hmac.new(key, text.encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(
+        expected.encode(),
+        signed.get("hash", "").encode(),
+    )
+
+
+def is_recent(signed: dict[str, str], now: datetime, lasts: timedelta) -> bool:
+    try:
+        sent = int(signed.get("auth_date", ""))
+        age = timedelta(seconds=now.timestamp() - sent)
+    except (ValueError, OverflowError):
+        return False
+    return -CLOCK_SKEW <= age <= lasts
+
+
+def user_from(user) -> User | None:
+    if not isinstance(user, dict) or type(user.get("id")) is not int:
+        return None
+    names = (user.get("first_name"), user.get("last_name"))
+    return User(user["id"], " ".join(str(name) for name in names if name))
