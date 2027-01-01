@@ -166,5 +166,11 @@ class MemoryTables:
             (leistungstag,),
         )
 
+    def getQuotesOfYear(self, year: int) -> list[dict]:
+        return self.quotes(
+            """WHERE strftime('%Y', "said") = ? """ 'ORDER BY "said", "key"',
+            (f"{year:04d}",),
+        )
+
     def removeQuote(self, key: int) -> None:
         self.cursor().execute('DELETE FROM "quotes" WHERE "key" = ?;', (key,))

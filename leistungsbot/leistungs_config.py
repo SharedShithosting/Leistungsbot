@@ -36,6 +36,8 @@ template = {
     "rating_criteria": confuse.Optional(confuse.StrSeq(split=False)),
     # the hour at which the evening before is over, for photos and quotes
     "evening_ends": confuse.Optional(int, default=12),
+    # day and month, like "05.01.", without it there is only /slideshow
+    "slideshow_day": confuse.Optional(str),
     # Absent means no calendar is kept, which is what every deployment did
     # before there was one. See leistungsbot.leistungs_calendar.
     "calendar": confuse.Optional(

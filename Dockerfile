@@ -29,9 +29,25 @@ RUN cat ./pyproject.toml
 #   This may save some MBs.
 RUN poetry install --no-root --without=dev && rm -rf $POETRY_CACHE_DIR
 
+# The yearly slideshow is made by marp, which is a node program
+FROM node:22-slim AS marp
+RUN npm install --global @marp-team/marp-cli@4.5.2
+
 # Now let's build the runtime image from the builder.
 #   We'll just copy the env and the PATH reference.
 FROM base AS runtime
+
+# The browser marp makes the pdf with, and what it takes to show an emoji
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    chromium fonts-dejavu-core fonts-noto-color-emoji \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=marp /usr/local/bin/node /usr/local/bin/node
+COPY --from=marp /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/@marp-team/marp-cli/marp-cli.js \
+    /usr/local/bin/marp \
+  && marp --version
+ENV CHROME_PATH=/usr/bin/chromium
 
 WORKDIR /usr/src/app
 COPY leistungsbot ./leistungsbot

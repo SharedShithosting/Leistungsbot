@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import logging
 import os
@@ -34,6 +35,7 @@ from leistungsbot import kriterien
 from leistungsbot import leistungs_calendar
 from leistungsbot import leistungs_config as lc
 from leistungsbot import mentions
+from leistungsbot import slideshow
 from leistungsbot import vorschlag
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_db import LeistungsDB
@@ -795,6 +797,28 @@ class Helper:
             # than being replaced by a FileNotFoundError from the cleanup
             path.unlink(missing_ok=True)
         return name
+
+    def send_slideshow(self, chat_id, year: int) -> None:
+        """! Sends the look back at a year as a file"""
+
+        def download(file_id: str) -> bytes:
+            file = self.bot.get_file(file_id)
+            return self.bot.download_file(file.file_path)
+
+        text = slideshow.markdown(
+            self.db,
+            self.google,
+            year,
+            download=download,
+        )
+        extension, content = slideshow.render(text)
+        self.bot.send_document(
+            chat_id,
+            io.BytesIO(content),
+            visible_file_name=f"leistungsjahr_{year}.{extension}",
+            caption=f"🍻 Unser Leistungsjahr {year}",
+            timeout=120,
+        )
 
     def remove_location(self, locationname) -> bool:
         """! @returns Whether there is a location of that name"""

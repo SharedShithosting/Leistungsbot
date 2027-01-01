@@ -24,12 +24,30 @@ from leistungsbot.db_members import CAME
 #: How long the rankings are
 TOP = 5
 
+#: `leistungstag.type` in words, see `BotHelper.LeistungsTyp`
+TYPES = {1: "normal", 2: "Konkurrenz", 3: "Zusatz", 4: "Jahres"}
+
 
 @dataclass(frozen=True)
 class RatedLocation:
     name: str
     rating: float
     votes: int
+
+
+@dataclass(frozen=True)
+class Visit:
+    key: int
+    #: of the location, like everything below
+    location: int
+    name: str
+    date: date
+    type: int
+    rating: float | None
+    lat: float
+    lng: float
+    #: whether the group had not been there before
+    first: bool
 
 
 @dataclass(frozen=True)
@@ -134,6 +152,33 @@ def collect(db, year: int = None, today: date = None) -> Statistik:
         },
         attendance=attendance(rows),
     )
+
+
+def visits(db, year: int = None, today: date = None) -> list[Visit]:
+    """! Every leistungstag, in order
+
+    @param year Only those of this year. Whether a visit was the first one
+                is about all years nevertheless.
+    """
+    cursor = db.cursor(dictionary=True)
+    cursor.execute(
+        'SELECT "lt"."key", "lt"."location", "l"."name", "lt"."date", '
+        '"lt"."type", "l"."lat", "l"."lng", '
+        '(SELECT AVG(MIN("rating", 5)) FROM "location_rating" '
+        'WHERE "location" = "l"."key") AS "rating" '
+        'FROM "leistungstag" "lt" '
+        'JOIN "locations" "l" ON "l"."key" = "lt"."location" '
+        'WHERE "lt"."date" < ? ORDER BY "lt"."date", "lt"."key";',
+        (today or date.today(),),
+    )
+    been_to = set()
+    found = []
+    for row in db.convert(cursor.fetchall()) or []:
+        first = row["location"] not in been_to
+        been_to.add(row["location"])
+        if year is None or row["date"].year == year:
+            found.append(Visit(**row, first=first))
+    return found
 
 
 def attendance(rows) -> Attendance:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 import threading
 import time
 from datetime import datetime
@@ -18,7 +19,9 @@ import telebot
 
 from leistungsbot import beitrag
 from leistungsbot import leistungs_config as lc
+from leistungsbot import leistungs_statistik
 from leistungsbot import mentions
+from leistungsbot import slideshow
 from leistungsbot.BotHelper import LeistungsTyp
 from leistungsbot.handlers.fotos import OFFICIAL
 from leistungsbot.leistungs_db import LeistungsTagState
@@ -67,6 +70,7 @@ class Scheduler:
         # while they are all there, and again when one is missing
         self.schedule.every().day.at("21:00").do(self.ask_for_photos, 0)
         self.schedule.every().day.at("12:30").do(self.ask_for_photos, 1)
+        self.schedule.every().day.at("18:00").do(self.send_slideshow)
         self.schedule.every().day.at("11:00").do(self.remind_of_fees)
         # late, so that the no-shows are known by then
         self.schedule.every().day.at("17:00").do(self.ask_for_ratings)
@@ -278,6 +282,20 @@ class Scheduler:
                     f"nu: {' und '.join(missing)}. Schickts ma's ois Antwort "
                     "auf de Nachricht, oda privat.",
                 )
+
+    @job
+    def send_slideshow(self) -> None:
+        """! Looks back at the year, on the day the configuration names"""
+        today = datetime.now()
+        day = re.fullmatch(
+            r"([0-9]{1,2})\.([0-9]{1,2})\.?",
+            str(lc.config.get("slideshow_day") or ""),
+        )
+        if not day or (int(day[1]), int(day[2])) != (today.day, today.month):
+            return
+        year = slideshow.default_year(today.date())
+        if leistungs_statistik.visits(self.db, year, today.date()):
+            self.helper.send_slideshow(lc.config["leistungschat_id"], year)
 
     @job
     def remind_of_fees(self) -> None:

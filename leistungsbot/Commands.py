@@ -114,6 +114,11 @@ LEADERBOARD = Command(
     "leaderboard",
     "Show who is ahead, optionally for one year",
 )
+SLIDESHOW = Command(
+    "slideshow",
+    "Make the slideshow about a year, by default the last one",
+    Access.ADMIN,
+)
 NOSHOW = Command(
     "noshow",
     "Mark who said yes but did not show up",
@@ -214,6 +219,7 @@ ALL: tuple[Command, ...] = (
     SUCHE,
     STATISTIK,
     LEADERBOARD,
+    SLIDESHOW,
     SENDREMINDER,
     SWITCHEROO,
     NOSHOW,

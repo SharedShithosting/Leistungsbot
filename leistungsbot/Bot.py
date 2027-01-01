@@ -129,6 +129,7 @@ class LeistungsBot(
         ("history", {"commands": Commands.HISTORY.names}),
         ("search_history", {"commands": Commands.SUCHE.names}),
         ("statistik", {"commands": Commands.STATISTIK.names}),
+        ("slideshow", {"commands": Commands.SLIDESHOW.names}),
         ("leaderboard", {"commands": Commands.LEADERBOARD.names}),
         ("noshow", {"commands": Commands.NOSHOW.names}),
         ("zitat", {"commands": Commands.ZITAT.names}),
