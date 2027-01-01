@@ -104,25 +104,25 @@ export function action(label, work, className) {
 }
 
 /**
- * What was sent without getting an answer, and the id it had. Sent again it
- * has the same one, so that the server can tell that from a second time. Only
- * until anything else has got an answer: from then on the page shows what has
- * happened, and the same button means it once more.
+ * For something that must not happen twice because its answer got lost. As
+ * long as there was none it has the same id, and the server can tell a second
+ * try from a second message or payment.
  */
-const unanswered = new Map();
+export function onlyOnce() {
+  const press = { renew: () => (press.id = crypto.randomUUID()) };
+  press.renew();
+  return press;
+}
 
 /** Talks to the server, and turns its "no" into an error with its words. */
-export async function call(method, path, body, headers) {
-  const sent = `${method} ${path} ${JSON.stringify(body)}`;
-  const press = unanswered.get(sent) || crypto.randomUUID();
-  if (method !== "GET") unanswered.set(sent, press);
+export async function call(method, path, body, headers, press) {
   let response;
   try {
     response = await fetch(path, {
       method,
       headers: {
         ...headers,
-        ...(method === "GET" ? {} : { "X-Press": press }),
+        ...(press ? { "X-Press": press.id } : {}),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -131,7 +131,7 @@ export async function call(method, path, body, headers) {
     throw new Error("Ka Verbindung. Probiers glei numoi.");
   }
   // from 502 on it is the proxy that did not get one, or still being worked on
-  if (response.status < 502) unanswered.clear();
+  if (response.status < 502) press?.renew();
   if ((response.headers.get("Content-Type") || "").startsWith("application/json")) {
     const answer = await response.json();
     if (!response.ok) {

@@ -35,9 +35,9 @@ REMEMBERED = 60
 REPORTED = 600
 
 #: How many answers are kept for somebody who did not get theirs, and for how
-#: many seconds. Long enough to press again, after that it means it.
+#: many seconds: as long as the page that wants it can be open
 PRESSES = 20
-KEPT = 120
+KEPT = auth.MINI_APP_LASTS.total_seconds()
 
 #: No request needs more, the longest is a message for the leistungschat
 MAX_BODY = 64 * 1024
@@ -218,7 +218,7 @@ def same_press() -> Response | None:
     name = request.headers.get("X-Press", "")
     if not 0 < len(name) <= 64:
         return None
-    press = (g.user.id, name)
+    press = (g.user.id, f"{name} {request.method} {request.path}")
     answer = current_app.extensions["presses"].begin(*press)
     if answer is None:
         g.press = press

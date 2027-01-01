@@ -1,9 +1,9 @@
-import { action, ask, call, h, link, number, showDate, toast } from "./common.js";
+import { action, ask, call, h, link, number, onlyOnce, showDate, toast } from "./common.js";
 
 const telegram = window.Telegram?.WebApp;
 const view = document.getElementById("view");
 const proof = { Authorization: `tma ${telegram?.initData || ""}` };
-const api = (method, path, body) => call(method, `/api${path}`, body, proof);
+const api = (method, path, body, press) => call(method, `/api${path}`, body, proof, press);
 
 const KINDS = { 1: "Leistungstag", 2: "Konkurrenz", 3: "Zusatztermin", 4: "Jahresleistungstag" };
 const PHOTOS = { gruppe: "Gruppenfoto", unterschrift: "Unterschrift vom Koch", album: "Foto" };
@@ -285,8 +285,9 @@ async function showLocations() {
 }
 
 function wishRow(wish) {
+  const press = onlyOnce();
   const button = action("", async () => {
-    Object.assign(wish, await api("POST", `/locations/${wish.key}/vote`));
+    Object.assign(wish, await api("POST", `/locations/${wish.key}/vote`, undefined, press));
     draw();
   });
   const draw = () => {
@@ -549,8 +550,9 @@ async function confirmPoll(poll, name) {
 function manage(leistungstag, places) {
   const path = `/admin/leistungstage/${leistungstag.key}`;
   const past = leistungstag.date < localDay(new Date());
+  const press = onlyOnce();
   const act = async (method, suffix, body) => {
-    toast((await api(method, path + suffix, body)).done);
+    toast((await api(method, path + suffix, body, press)).done);
     await openTab("admin");
   };
   return h(
@@ -657,6 +659,9 @@ function messageForm(leistungstage) {
       .filter((one) => !one.closed)
       .map((one) => h("option", { value: one.key }, one.title)),
   );
+  const press = onlyOnce();
+  // another text is another message
+  for (const input of [text, reply]) input.addEventListener("input", press.renew);
   return card(
     h("h2", {}, "Nochricht an den Leistungschat"),
     field("Text", text),
@@ -666,7 +671,7 @@ function messageForm(leistungstage) {
       if (!(await ask("So schickn?", h("p", { className: "pre" }, text.value), [["yes", "Schickn"]]))) return;
       const body = { text: text.value };
       if (reply.value) body.leistungstag = +reply.value;
-      toast((await api("POST", "/admin/message", body)).done);
+      toast((await api("POST", "/admin/message", body, press)).done);
       text.value = "";
     }),
   );
@@ -711,7 +716,7 @@ async function fees(year = new Date().getFullYear()) {
       h(
         "ul",
         { className: "list" },
-        shown.members.map((member) =>
+        shown.members.map((member) => ({ ...member, press: onlyOnce() })).map((member) =>
           h(
             "li",
             { className: "row between" },
@@ -737,12 +742,14 @@ async function pay(member, year, draw) {
   if (!(await ask(`${member.name} hot zoiht`, field("Betrag, laa fia ois wos fehlt", amount), [["yes", "Aufschreibn"]]))) return;
   const body = { member: member.key, year };
   if (amount.value.trim()) body.amount = amount.value.trim();
-  const { done, payment } = await api("POST", "/admin/fees", body);
-  await draw();
+  const { done, payment } = await api("POST", "/admin/fees", body, member.press);
+  // it is written down, whether the list can be loaded or not
+  const redraw = () => draw().catch(() => toast("De Listn is nimma aktuell, moch s' numoi auf.", true));
+  await redraw();
   const mistake = await ask(done, h("p", {}, "Passt des so?"), [["undo", "Des woa a Irrtum", "bad"], ["ok", "Passt"]]);
   if (mistake === "undo") {
     toast((await api("DELETE", `/admin/fees/${payment}`)).done);
-    await draw();
+    await redraw();
   }
 }
 
