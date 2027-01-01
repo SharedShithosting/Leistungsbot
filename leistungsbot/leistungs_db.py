@@ -707,7 +707,7 @@ class LeistungsDB(
             self.cursor()
             .execute(
                 'SELECT COUNT(*) FROM "leistungstag" WHERE "type" = ? '
-                'AND ("date", "key") <= (?, ?);',
+                'AND (DATE("date"), "key") <= (?, ?);',
                 (
                     leistungstag.type,
                     leistungstag.date,

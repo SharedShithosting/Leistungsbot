@@ -27,6 +27,9 @@ class LeistungsTyp(IntEnum):
     JAHRES = 4
 
 
+KNOWN = {int(type): type for type in LeistungsTyp}
+
+
 @dataclass(frozen=True)
 class Leistungstag:
     key: int
@@ -53,7 +56,8 @@ class Leistungstag:
             date=date.fromisoformat(row["date"][:10]),
             poll_id=row["poll_id"],
             venue_id=row["venue_id"],
-            type=LeistungsTyp(row["type"]),
+            # a row nobody can name must not take the whole list with it
+            type=KNOWN.get(row["type"], row["type"]),
             closed=bool(row["closed"]),
             telegram_poll_id=row["telegram_poll_id"],
             reserved=bool(row["reserved"]),

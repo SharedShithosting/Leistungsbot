@@ -75,3 +75,30 @@ def test_no_rows_are_an_empty_list(db):
     assert db.getOpenLeistungsTag() == []
     assert db.getHistory() == []
     assert db.getLeistungstageByDate(date(2026, 8, 4)) == []
+
+
+def insert(db, when, type=1):
+    db.cursor().execute(
+        'INSERT INTO "leistungstag" '
+        '("location", "date", "poll_id", "venue_id", "type") '
+        "VALUES (1, ?, 1, 2, ?);",
+        (when, type),
+    )
+    return db.getLatest()
+
+
+def test_an_old_row_with_a_time_keeps_its_number(db):
+    first = insert(db, "2022-01-04 00:00:00")
+    second = insert(db, "2022-01-11 00:00:00")
+    third = insert(db, "2022-01-18")
+
+    numbers = [db.getLeistungstagNumber(lt) for lt in (first, second, third)]
+    assert numbers == [1, 2, 3]
+    assert db.getLeistungstagByNumber(1) == first
+
+
+def test_an_unknown_type_does_not_spoil_the_list(db):
+    insert(db, "2022-01-04")
+
+    assert insert(db, "2022-01-11", type=99).type == 99
+    assert [lt.type for lt in db.getHistory()] == [1, 99]
