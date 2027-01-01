@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 import telebot
+from telebot.apihelper import ApiTelegramException
 
 from leistungsbot import Commands
 from leistungsbot import _version
@@ -251,16 +252,22 @@ class GeneralHandlers:
     def update_menu(self, user_id: int) -> None:
         """! Brings somebody's private menu in line, without them around"""
         try:
-            if user_id in owners.ids():
-                access = Commands.Access.OWNER
-            elif self.helper.user_has_permission(user_id):
-                access = Commands.Access.ADMIN
-            else:
-                access = Commands.Access.PUBLIC
-            self.show_menu(access, user_id)
+            self.show_menu(self.access_by_id(user_id), user_id)
         except Exception:
             # not knowing is no reason to take the menu away
             logging.warning("could not refresh the menu", exc_info=True)
+
+    def access_by_id(self, user_id: int) -> Commands.Access:
+        if user_id in owners.ids():
+            return Commands.Access.OWNER
+        try:
+            if self.helper.user_has_permission(user_id):
+                return Commands.Access.ADMIN
+        except ApiTelegramException as error:
+            # what telegram says about somebody it never saw in there
+            if error.error_code != 400:
+                raise
+        return Commands.Access.PUBLIC
 
     def show_menu(self, access: Commands.Access, chat_id: int) -> None:
         scope = telebot.types.BotCommandScopeChat(chat_id)

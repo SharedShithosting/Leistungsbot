@@ -226,7 +226,8 @@ configuration, and those an owner has allowed. An owner allows one by adding
 the bot there, or in the console. Added anywhere else it leaves again and
 tells the owners. With `group_mode: blacklist` it stays everywhere except
 where an owner has blocked it. Groups it was in before it knew these rules are
-left alone. Telegram does not list them, so blocking one of those in the
+left alone, until one of them is turned into a supergroup, which looks like a
+new one. Telegram does not list them, so blocking one of those in the
 console takes its id.
 
 An owner has to have written to the bot once, or it cannot tell them anything.

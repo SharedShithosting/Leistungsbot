@@ -94,6 +94,8 @@ def test_a_configured_name_is_as_good_as_an_id(owned, monkeypatch):
     add(owned, type="channel", username="leistungsbackup", new="administrator")
 
     assert left(owned) == []
+    # and there is nothing to decide about it, so nobody can block it
+    assert owned.db.getChats() == []
 
 
 def test_an_owner_takes_it_along(owned):
@@ -149,6 +151,29 @@ def test_a_group_that_was_upgraded_is_still_ours(owned):
     assert left(owned) == []
 
 
+def test_so_is_one_nobody_has_decided_about(owned):
+    """It was there before the rules, and only its id is another one"""
+    add(owned, old="member", new="administrator")
+
+    def typing(chat_id, _):
+        if chat_id == GROUP:
+            raise ApiTelegramException(
+                "sendChatAction",
+                None,
+                {
+                    "error_code": 400,
+                    "description": "group chat was upgraded",
+                    "parameters": {"migrate_to_chat_id": -1001234567890},
+                },
+            )
+
+    owned.bot.send_chat_action.side_effect = typing
+
+    add(owned, -1001234567890)
+
+    assert left(owned) == []
+
+
 def test_the_devs_hear_of_it_if_no_owner_can(owned):
     owned.bot.send_message.side_effect = lambda chat_id, *_, **__: (
         (_ for _ in ()).throw(RuntimeError("blocked"))
@@ -194,7 +219,7 @@ def test_without_ids_it_is_the_name_for_now(caplog):
 
 @pytest.mark.parametrize(
     ("written", "read"),
-    [(42, (42,)), ([42, "43"], (42, 43)), ("42 43", (42, 43)), (None, None)],
+    [(42, (42,)), ([42, "43"], (42, 43)), ("42, 43", (42, 43)), (None, None)],
 )
 def test_the_ids_in_the_configuration(written, read):
     config = confuse.Configuration("test", read=False)
@@ -252,6 +277,19 @@ def test_the_menus_follow_what_was_decided(owned):
     assert 43 in chats("set_my_commands")
     assert 44 not in chats("set_my_commands")
     assert 44 in chats("delete_my_commands")
+
+
+def test_the_menu_goes_with_the_rights(owned):
+    """Telegram does not even know them in the leistungschat"""
+    owned.bot.get_chat_member.side_effect = ApiTelegramException(
+        "getChatMember",
+        None,
+        {"error_code": 400, "description": "Bad Request: user not found"},
+    )
+
+    owned.update_menu(43)
+
+    assert owned.outbox[-1][0] == "delete_my_commands"
 
 
 def test_when_somebody_was_last_seen(owned):

@@ -20,7 +20,7 @@ class EachOf(confuse.Template):
     def convert(self, value, view):
         items = value if isinstance(value, (list, tuple)) else [value]
         found = []
-        for item in " ".join(str(item) for item in items).split():
+        for item in " ".join(map(str, items)).replace(",", " ").split():
             try:
                 found.append(self.kind(item))
             except ValueError:

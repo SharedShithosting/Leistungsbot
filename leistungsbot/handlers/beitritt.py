@@ -276,20 +276,21 @@ class BeitrittHandlers:
     def chat_admins(self) -> set[int]:
         """! Who has a vote: the human admins of the leistungschat
 
-        Only those who are in the admin group as well. The others never see
-        an application, and could make a majority impossible.
+        And whoever an owner has made one. Only those who are in the admin
+        group as well: the others never see an application, and could make a
+        majority impossible.
         """
         admins = self.bot.get_chat_administrators(
             lc.config["leistungschat_id"],
         )
+        decided = self.helper.db.getAccessList()
+        allowed = {a.user.id for a in admins if not a.user.is_bot}
+        allowed |= {user_id for user_id, admin in decided.items() if admin}
+        allowed -= {user_id for user_id, admin in decided.items() if not admin}
         voters = {
-            a.user.id
-            for a in admins
-            if not a.user.is_bot
-            and self.helper.in_the_chat(
-                lc.config["leistungsadmin_id"],
-                a.user.id,
-            )
+            user_id
+            for user_id in allowed
+            if self.helper.in_the_chat(lc.config["leistungsadmin_id"], user_id)
         }
         if not voters:
             raise RuntimeError(

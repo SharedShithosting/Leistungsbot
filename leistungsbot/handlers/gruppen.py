@@ -79,7 +79,8 @@ class GruppenHandlers:
 
     def look_at_chat(self, update) -> None:
         chat = update.chat
-        if chat.type == "private":
+        # one that is configured by its name needs no decision
+        if chat.type == "private" or f"@{chat.username}" in own_chats():
             return
         present = is_in_there(update.new_chat_member)
         title = chat.title or str(chat.id)
@@ -106,7 +107,7 @@ class GruppenHandlers:
         )
 
     def may_stay(self, chat) -> bool:
-        if {str(chat.id), f"@{chat.username}"} & set(own_chats()):
+        if str(chat.id) in own_chats():
             return True
         allowed = self.helper.db.getChatAllowed(chat.id)
         if allowed is not None:
@@ -125,7 +126,7 @@ class GruppenHandlers:
         known += [
             chat["chat_id"]
             for chat in self.helper.db.getChats()
-            if chat["allowed"]
+            if chat["allowed"] or (chat["present"] and chat["allowed"] is None)
         ]
         for group in map(int, known):
             if group < SUPERGROUP:

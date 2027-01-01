@@ -272,7 +272,10 @@ def test_the_page_lets_telegrams_button_in_and_nobody_frame_it(desk):
         assert answer.status_code == 200
         assert "frame-src https://oauth.telegram.org" in rules
         assert "frame-ancestors 'none'" in rules
-    assert desk.get("/widget") == {"bot": "LeistungsBot"}
+    for _ in range(3):
+        assert desk.get("/widget") == {"bot": "LeistungsBot"}
+    # everybody can ask for it, and that must not be one for telegram each
+    assert desk.app.extensions["leistungsbot"].bot.get_me.call_count <= 1
 
 
 # --- people -------------------------------------------------------------

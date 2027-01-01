@@ -577,3 +577,13 @@ def test_after_a_no_there_is_a_pause(club):
     decided_days_ago(club, 31)
     apply(club)
     assert status(club) is Status.OPEN
+
+
+def test_whoever_may_press_the_button_has_a_vote(club):
+    """What an owner has decided in the console goes for this as well"""
+    club.helper.db.setAccess(1, False)
+    club.helper.db.setAccess(5, True)
+    # not in the admin group, so they never see what it is about
+    club.helper.db.setAccess(APPLICANT, True)
+
+    assert club.chat_admins() == {2, 3, 4, 5}

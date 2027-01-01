@@ -194,7 +194,7 @@ def page():
 @api.get("/widget")
 def widget():
     """! What the login button needs to know"""
-    return jsonify(bot=bot().bot.get_me().username)
+    return jsonify(bot=bot().bot.user.username)
 
 
 @api.post("/login")
