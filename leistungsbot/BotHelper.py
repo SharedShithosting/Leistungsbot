@@ -834,18 +834,6 @@ class Helper:
         self.db.removeLocation(key)
         return True
 
-    def publish_leistungstag(self, rand_id):
-        """! @returns What was published, as (location, type, date)"""
-        vals = self.load_from_rand_file(rand_id)
-        self.send_leistungstag(
-            lc.config["leistungschat_id"],
-            vals[0],
-            vals[1],
-            vals[2],
-            False,
-        )
-        return vals
-
     def get_rand_len(self, rand_id):
         return len(self.peak_from_rand_file(rand_id))
 

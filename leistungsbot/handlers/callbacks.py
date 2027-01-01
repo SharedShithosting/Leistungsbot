@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from leistungsbot import adminlog
+from leistungsbot import actions
 from leistungsbot import leistungs_config as lc
 from leistungsbot.BotHelper import LeistungsTyp
 from leistungsbot.BotHelper import is_scratch_id
@@ -79,14 +79,6 @@ METHODS = {
     "unpaid": "press_unpaid",
 }
 
-#: What the admin log calls a published leistungstag: the command behind it
-PUBLISHED_BY = {
-    LeistungsTyp.NORMAL: "leistungspoll",
-    LeistungsTyp.KONKURENZ: "konkurrenzpoll",
-    LeistungsTyp.ZUSATZ: "zusatzpoll",
-    LeistungsTyp.JAHRES: adminlog.JAHRESLEISTUNGSTAG,
-}
-
 
 def names_a_scratch_file(cmd: str, val) -> bool:
     """! Whether a button that needs a scratch file carries a possible one
@@ -110,17 +102,6 @@ def names_a_scratch_file(cmd: str, val) -> bool:
 class CallbackHandlers:
     """The single entry point for every inline button the bot sends."""
 
-    def log_button(self, call, action: str, key: int, **details) -> None:
-        """! Logs what a button did to the leistungstag `key`"""
-        leistungstag = self.helper.db.getLeistungstag(key)
-        self.helper.log_action(
-            call.from_user,
-            action,
-            key,
-            location=self.helper.db.getLocationName(leistungstag.location),
-            **details,
-        )
-
     def end_search(self, call) -> None:
         """! Ends the search of whoever pressed, and no other conversation"""
         who = (call.from_user.id, call.message.chat.id)
@@ -140,13 +121,13 @@ class CallbackHandlers:
     def press_message(self, call, key: int | None) -> None:
         """! Sends what /message was given, as a reply to `key` or to nothing"""
         original = call.message.reply_to_message
-        self.process_generic_leistungsmessage(original, key)
-        self.helper.log_action(
+        actions.send_message(
+            self.helper,
             call.from_user,
-            "message",
-            key,
-            text=original.text.strip().split(maxsplit=1)[1],
+            original.text.strip().split(maxsplit=1)[1],
+            None if key is None else self.helper.db.getLeistungstag(key),
         )
+        self.bot.delete_state(original.from_user.id, original.chat.id)
 
     def presser_has_permission(self, call) -> bool:
         """! Whether the person who pressed the button may go on
@@ -257,14 +238,12 @@ class CallbackHandlers:
                 # the button sits on was sent by the bot
                 self.process_cancel(call.message, call.from_user.id)
             elif cmd == "publish":
-                location, typ, when = self.helper.publish_leistungstag(val)
-                self.helper.log_action(
+                actions.publish(
+                    self.helper,
                     call.from_user,
-                    PUBLISHED_BY[typ],
-                    location=location,
-                    date=when.strftime(self.helper.dateformat),
+                    *self.helper.load_from_rand_file(val),
                 )
-                # publish_leistungstag consumed the scratch file
+                # which consumed the scratch file
                 self.forget_scratch(call, val)
                 self.bot.send_message(
                     call.message.chat.id,
@@ -297,18 +276,11 @@ class CallbackHandlers:
                     val,
                 )
             elif cmd == "purge":
-                # read now, there is nothing left to read afterwards
-                doomed = self.helper.db.getLeistungstag(val)
-                location = self.helper.db.getLocationName(doomed.location)
-                deleted = self.helper.purge_leistungstag(val)
-                self.helper.log_action(
+                if actions.purge(
+                    self.helper,
                     call.from_user,
-                    "purge",
-                    val,
-                    location=location,
-                    date=doomed.date.strftime(self.helper.dateformat),
-                )
-                if deleted:
+                    self.helper.db.getLeistungstag(val),
+                ):
                     self.bot.send_message(
                         call.message.chat.id,
                         "zack und weg ises",
@@ -328,12 +300,7 @@ class CallbackHandlers:
                     )
                     == LeistungsState.remindePoll.name
                 ):
-                    if self.process_reminder(
-                        call.message,
-                        val,
-                        call.from_user.id,
-                    ):
-                        self.log_button(call, "sendreminder", val)
+                    self.process_reminder(call.message, val, call.from_user)
                 elif (
                     self.bot.get_state(
                         call.from_user.id,
@@ -344,9 +311,8 @@ class CallbackHandlers:
                     self.process_closepoll(
                         call.message,
                         val,
-                        user_id=call.from_user.id,
+                        user=call.from_user,
                     )
-                    self.log_button(call, "closepoll", val)
                 elif (
                     self.bot.get_state(
                         call.from_user.id,
@@ -358,9 +324,8 @@ class CallbackHandlers:
                         call.message,
                         val,
                         True,
-                        user_id=call.from_user.id,
+                        user=call.from_user,
                     )
-                    self.log_button(call, "sneaky_closepoll", val)
                 elif (
                     self.bot.get_state(
                         call.from_user.id,

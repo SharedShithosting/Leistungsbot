@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from leistungsbot import actions
 from leistungsbot import beitrag
 from leistungsbot import leistungs_config as lc
 from leistungsbot.verein import Role
@@ -183,14 +184,16 @@ class KassaHandlers:
             self.bot.send_message(chat.id, f"{name} is nimma dabei.")
             return
         fee = beitrag.fee()
-        amount = amount or fee - db.getPaid(year).get(key, 0)
         # only a button press has one, and it is the message of the button
         pressed = getattr(update, "message", None)
         button = f"{chat.id}:{pressed.message_id}:{key}" if pressed else None
-        payment = (
-            db.addPayment(key, year, amount, update.from_user.id, fee, button)
-            if amount > 0
-            else None
+        payment = actions.record_payment(
+            self.helper,
+            update.from_user,
+            key,
+            year,
+            amount,
+            button,
         )
         if payment is None:
             self.bot.send_message(
@@ -202,13 +205,7 @@ class KassaHandlers:
                 ),
             )
             return
-        self.helper.log_action(
-            update.from_user,
-            "bezahlt",
-            member=name,
-            year=year,
-            amount=beitrag.euros(amount),
-        )
+        payment, amount = payment
         text = f"{name} hot {beitrag.euros(amount)} fia {year} zoiht, danke!"
         missing = fee - db.getPaid(year)[key]
         if not self.is_confidential(chat):
@@ -226,24 +223,15 @@ class KassaHandlers:
     def press_unpaid(self, call, key) -> bool:
         if not self.presser_handles_money(call):
             return True
-        db = self.helper.db
-        payment = db.getPayment(key)
-        if payment is None or not db.removePayment(key):
+        payment = actions.take_back_payment(self.helper, call.from_user, key)
+        if payment is None:
             self.bot.send_message(
                 call.message.chat.id,
                 "De Zahlung gibts nimma.",
             )
             return False
-        name = db.getMember(payment["member"])["name"]
+        name = actions.member_name(self.helper.db, payment["member"])
         amount = beitrag.euros(payment["amount"])
-        self.helper.log_action(
-            call.from_user,
-            "bezahlt",
-            member=name,
-            year=payment["period"],
-            amount=amount,
-            taken_back=True,
-        )
         self.bot.send_message(
             call.message.chat.id,
             (

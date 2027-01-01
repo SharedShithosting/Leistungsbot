@@ -154,9 +154,8 @@ def test_publishing_and_purging_are_logged(live):
 def test_the_other_actions_are_logged(live):
     live.db.addLocation("place-a", "Bar A")
     live.db.addLocation("place-b", "Bar B")
-    live.helper.publish_leistungstag(
-        live.helper.send_leistungstag(support.GROUP_CHAT_ID, "Bar A"),
-    )
+    rand_id = live.helper.send_leistungstag(support.GROUP_CHAT_ID, "Bar A")
+    support.press(live, {"🍻publish": rand_id})
 
     support.send_command(live, "/sendreminder")
     support.press(live, {"🍻open": 1})
@@ -176,6 +175,7 @@ def test_the_other_actions_are_logged(live):
 
     support.assert_no_dev_error(live)
     assert actions(live)[::-1] == [
+        "leistungspoll",
         "sendreminder",
         "closepoll",
         "switcheroo",

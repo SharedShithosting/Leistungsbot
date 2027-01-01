@@ -80,7 +80,7 @@ def test_publishing_stores_the_id_votes_arrive_with(app, db):
     rand_id = app.helper.send_leistungstag(support.GROUP_CHAT_ID, "Bar A")
     db.addLeistungsTag.assert_not_called()
 
-    app.helper.publish_leistungstag(rand_id)
+    support.press(app, {"🍻publish": rand_id})
 
     stored = db.addLeistungsTag.call_args.kwargs["telegram_poll_id"]
     assert stored == TELEGRAM_POLL_ID

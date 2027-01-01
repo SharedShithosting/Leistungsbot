@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from leistungsbot import actions
 from leistungsbot import leistungs_config as lc
 from leistungsbot.states import LeistungsState
 
@@ -58,7 +59,11 @@ class LocationHandlers:
     def remove_location(self, message):
         try:
             try:
-                found = self.helper.remove_location(message.text)
+                found = actions.remove_location(
+                    self.helper,
+                    message.from_user,
+                    message.text,
+                )
             except sqlite3.IntegrityError:
                 # the keyboard only offers unvisited ones, but any name can
                 # be typed, and a purged leistungstag leaves its ratings
@@ -73,11 +78,6 @@ class LocationHandlers:
                 self.bot.reply_to(message, "De Location kenn i ned.")
                 return
             self.bot.delete_state(message.from_user.id, message.chat.id)
-            self.helper.log_action(
-                message.from_user,
-                "remove_location",
-                location=message.text,
-            )
             self.bot.reply_to(message, "Hab de location murz destroyed!")
         except Exception as error:
             self.helper.report_error(message, error)
