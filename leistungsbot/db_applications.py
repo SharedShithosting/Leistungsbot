@@ -150,6 +150,7 @@ class ApplicationTables:
         member = self.rememberMember(
             application["user_id"],
             application["name"],
+            seen=False,
         )
         self.setMemberLeft(member, False)
         self.cursor().execute(

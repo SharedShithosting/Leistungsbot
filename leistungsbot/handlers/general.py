@@ -11,10 +11,12 @@ from __future__ import annotations
 import logging
 
 import telebot
+from telebot.apihelper import ApiTelegramException
 
 from leistungsbot import Commands
 from leistungsbot import _version
 from leistungsbot import leistungs_config as lc
+from leistungsbot import owners
 from leistungsbot.states import LeistungsState
 
 #: Every name telebot will match as a command, aliases included.
@@ -170,7 +172,7 @@ class GeneralHandlers:
 
     def resolve_access(self, message) -> Commands.Access:
         """! Like `access_of`, but raises when telegram cannot be asked"""
-        if message.from_user.username in lc.config["usernames"]:
+        if owners.is_owner(message.from_user):
             return Commands.Access.OWNER
         if self.helper.sender_has_permission(message):
             return Commands.Access.ADMIN
@@ -210,10 +212,13 @@ class GeneralHandlers:
         except Exception:
             logging.warning("could not list the admins", exc_info=True)
             return
+        decided = self.helper.db.getAccessList()
+        for user_id in decided:
+            self.update_menu(user_id)
         for admin in admins:
-            if admin.user.is_bot:
+            if admin.user.is_bot or admin.user.id in decided:
                 continue
-            owner = admin.user.username in lc.config["usernames"]
+            owner = owners.is_owner(admin.user)
             # Fails for an admin who never wrote to the bot, there is no
             # chat yet. `refresh_private_menu` catches up once they do.
             self.publish_menu(
@@ -244,6 +249,34 @@ class GeneralHandlers:
                 exc_info=True,
             )
 
+    def update_menu(self, user_id: int) -> None:
+        """! Brings somebody's private menu in line, without them around"""
+        try:
+            self.show_menu(self.access_by_id(user_id), user_id)
+        except Exception:
+            # not knowing is no reason to take the menu away
+            logging.warning("could not refresh the menu", exc_info=True)
+
+    def access_by_id(self, user_id: int) -> Commands.Access:
+        if user_id in owners.ids():
+            return Commands.Access.OWNER
+        try:
+            if self.helper.user_has_permission(user_id):
+                return Commands.Access.ADMIN
+        except ApiTelegramException as error:
+            # what telegram says about somebody it never saw in there
+            if error.error_code != 400:
+                raise
+        return Commands.Access.PUBLIC
+
+    def show_menu(self, access: Commands.Access, chat_id: int) -> None:
+        scope = telebot.types.BotCommandScopeChat(chat_id)
+        if access is Commands.Access.PUBLIC:
+            # back to the list everybody gets
+            self.bot.delete_my_commands(scope=scope)
+        else:
+            self.publish_menu(access, scope)
+
     def refresh_private_menu(self, message) -> None:
         """! Brings the sender's private menu in line with their access
 
@@ -253,13 +286,7 @@ class GeneralHandlers:
         if message.chat.type != "private":
             return
         try:
-            access = self.resolve_access(message)
-            scope = telebot.types.BotCommandScopeChat(message.chat.id)
-            if access is Commands.Access.PUBLIC:
-                # back to the list everybody gets
-                self.bot.delete_my_commands(scope=scope)
-            else:
-                self.publish_menu(access, scope)
+            self.show_menu(self.resolve_access(message), message.chat.id)
         except Exception:
             # not knowing is no reason to take the menu away
             logging.warning("could not refresh the menu", exc_info=True)

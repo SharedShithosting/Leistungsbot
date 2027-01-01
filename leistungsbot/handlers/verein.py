@@ -107,7 +107,11 @@ class VereinHandlers:
                 )
                 return
             user = original.from_user
-            key = self.helper.db.rememberMember(user.id, user.full_name)
+            key = self.helper.db.rememberMember(
+                user.id,
+                user.full_name,
+                seen=False,
+            )
             self.helper.db.setMemberLeft(key, False)
             self.helper.log_action(
                 message.from_user,

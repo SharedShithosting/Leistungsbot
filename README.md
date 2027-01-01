@@ -56,7 +56,7 @@ the reservation message on monday, closing the previous poll at seven, and a
 copy of the database to the backup chat on sunday morning.
 
 `/help` lists the commands the sender is actually allowed to run: public,
-admin of the leistungschat, or one of the `usernames` from the config.
+admin of the leistungschat, or one of the `owner_ids` from the config.
 `leistungsbot/Commands.py` is where that list lives, and it is the same list
 telegram is given for its command menu. The admin commands are only in the
 menu of admins: in the leistungschat, in the admin group, and in their
@@ -201,6 +201,38 @@ telegram whether that person is an admin. Somebody in the testing mode can look
 but not change anything, because nothing in the app is a test.
 
 
+### The owner console
+
+With `webapp_url` and `owner_ids` set, `/owner` at the same address is a page
+for whoever runs the bot, in any browser. It shows everybody the bot knows,
+the groups it is in, the admin log, its state and the jobs of the scheduler,
+and has the database as a download.
+
+It is also where somebody can be made an admin for the bot, or stop being one,
+whatever they are in the leistungschat. That goes for the commands, the
+buttons and the app, not for telegram itself.
+
+Logging in works with telegram's login button. Before the first time,
+@BotFather has to know the address: `/setdomain`, then the bot, then the
+domain from `webapp_url`. A login lasts two hours and ends when the bot
+restarts. `console_networks` says from which networks the page can be opened,
+which needs the right `web_proxies`. What the console changes is in the admin
+log, and so is every login.
+
+### Groups
+
+The bot only stays in chats it is meant to be in: the ones from the
+configuration, and those an owner has allowed. An owner allows one by adding
+the bot there, or in the console. Added anywhere else it leaves again and
+tells the owners. With `group_mode: blacklist` it stays everywhere except
+where an owner has blocked it. Groups it was in before it knew these rules are
+left alone, until one of them is turned into a supergroup, which looks like a
+new one. Telegram does not list them, so blocking one of those in the
+console takes its id.
+
+An owner has to have written to the bot once, or it cannot tell them anything.
+Then the dev chat hears of it.
+
 ### Trying things out
 
 `/testmodus` in a private chat with the bot lets an admin try things out
@@ -255,7 +287,10 @@ have to be set:
 | `leistungschat_id` | the chat the polls are published in |
 | `leistungsadmin_id` | the admin chat |
 | `chat_id` | where errors are reported |
-| `usernames` | who may run the maintenance commands |
+| `owner_ids` | the telegram user ids of whoever runs the bot, for the maintenance commands and the [owner console](#the-owner-console) |
+| `usernames` | deprecated, the same by name while there are no `owner_ids`. Somebody else can get hold of a name |
+| `group_mode` | optional, `whitelist` (default) or `blacklist`, see [Groups](#groups) |
+| `console_networks` | optional, see [The owner console](#the-owner-console) |
 | `sqlite.path` | the database file, `/data/leistungs_db.sqlite` in the image |
 | `reservation_margin` | optional, seats to reserve on top of the yes votes |
 | `membership_fee`, `fee_reminder` | optional, see [Membership fees](#membership-fees) |

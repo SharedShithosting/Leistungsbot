@@ -40,7 +40,25 @@ CREATE TABLE IF NOT EXISTS "members" (
   "score"   INTEGER   NOT NULL DEFAULT 0,
   "joined"  TIMESTAMP NOT NULL,
   "left"    TIMESTAMP,
-  "name"    TEXT
+  "name"    TEXT,
+  "last_seen" TIMESTAMP
+);
+
+-- Where an owner has decided about somebody's admin rights. Everybody else
+-- has them if they are an admin of the leistungschat.
+CREATE TABLE IF NOT EXISTS "access" (
+  "user_id" INTEGER PRIMARY KEY,
+  "admin"   INTEGER NOT NULL
+);
+
+-- The groups and channels the bot has been added to. `allowed` is what an
+-- owner has decided, NULL if nobody has.
+CREATE TABLE IF NOT EXISTS "chats" (
+  "chat_id" INTEGER   PRIMARY KEY,
+  "title"   TEXT      NOT NULL,
+  "present" INTEGER   NOT NULL,
+  "allowed" INTEGER,
+  "updated" TIMESTAMP NOT NULL
 );
 
 -- `poll_id` is the id of the *message* the poll sits in, `telegram_poll_id`

@@ -24,6 +24,7 @@ from telebot.apihelper import ApiTelegramException
 from werkzeug.exceptions import HTTPException
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot import owners
 from leistungsbot.web import auth
 
 #: How long a yes or no of telegram is good for, in seconds. Every request
@@ -168,6 +169,7 @@ class Presses:
 def create_app(bot) -> Flask:
     """! @param bot The `LeistungsBot` whose pages these are"""
     from leistungsbot.web import admin
+    from leistungsbot.web import console
     from leistungsbot.web import miniapp
 
     app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -181,6 +183,10 @@ def create_app(bot) -> Flask:
     app.register_blueprint(miniapp.pages)
     app.register_blueprint(miniapp.api, url_prefix="/api")
     app.register_blueprint(admin.api, url_prefix="/api/admin")
+    if owners.ids():
+        app.extensions["console"] = console.Console()
+        app.register_blueprint(console.pages)
+        app.register_blueprint(console.api, url_prefix="/api/owner")
     app.register_error_handler(Refused, refused)
     app.register_error_handler(OverflowError, no_such_number)
     app.register_error_handler(Exception, broken)

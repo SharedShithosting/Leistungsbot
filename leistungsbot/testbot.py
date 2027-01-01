@@ -280,6 +280,13 @@ class TestBot(telebot.TeleBot):
         self.note(chat_id, f"{user_id} warat nimma gsperrt")
         return True
 
+    def leave_chat(self, chat_id):
+        self.note(chat_id, "i warat gaunga")
+        return True
+
+    def send_chat_action(self, chat_id, action, **kwargs):
+        return True
+
     def set_my_commands(self, commands, **kwargs):
         return True
 
@@ -293,6 +300,9 @@ class TestBot(telebot.TeleBot):
 
     def get_me(self):
         return self.real.get_me()
+
+    def get_chat(self, chat_id):
+        return self.real.get_chat(chat_id)
 
     def get_chat_member(self, chat_id, user_id):
         return self.real.get_chat_member(chat_id, user_id)

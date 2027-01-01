@@ -7,8 +7,8 @@ api_id: '1234567890'  # YOUR API ID GET FROM my.telegram.org
 chat_id: '-9876543210'  # YOUR PRIVATE GROUP TO VIEW LOGS OR ERROR
 leistungschat_id: '-1234567890'
 leistungsadmin_id: '-1234567890'
-usernames:
-  - 'MyCoolName'  # YOUR USERNAME THIS IS MANDTORY
+owner_ids:
+  - 123456789  # YOUR TELEGRAM USER ID, FOR EXAMPLE FROM @userinfobot
 backupchat_id: "your-backup-channel-id"
 
 # Optional. What a location is rated by, these are the defaults. A renamed
@@ -37,6 +37,13 @@ backupchat_id: "your-backup-channel-id"
 # proxy has to pass on to port 8080, and how many of them there are.
 # webapp_url: "https://app.example.com"
 # web_proxies: 1
+
+# Optional. Which groups the bot stays in when somebody adds it: only allowed
+# ones (whitelist) or all but the blocked ones (blacklist). And from where the
+# owner console at /owner can be opened, without this from everywhere.
+# group_mode: whitelist
+# console_networks:
+#   - 192.168.0.0/16
 
 # Optional: keep a calendar in step with the leistungstage. Needs a google
 # service account whose json key is at `credentials`, and the calendar has
