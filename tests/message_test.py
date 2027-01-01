@@ -103,3 +103,13 @@ def test_nothing_is_sent_before_the_poll_is_chosen(app):
         and args[0] == support.LEISTUNGSCHAT_ID
     ]
     assert leistungschat_calls == []
+
+
+def test_line_breaks_survive(app):
+    original = ask(app, "/message Erste Zeile\n\nZweite  Zeile")
+
+    support.press(app, {"🍻no": None}, reply_to_message=original)
+
+    support.assert_no_dev_error(app)
+    sent = app.bot.send_message.call_args.args[1]
+    assert sent == "Erste Zeile\n\nZweite Zeile"

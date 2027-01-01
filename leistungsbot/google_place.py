@@ -166,6 +166,15 @@ class Places:
             opening_hours,
         )
 
+        weekday_text = "\n".join(
+            place_detail["result"]["opening_hours"]["weekday_text"],
+        )
+
+        # Google's way of saying "around the clock": a single period that
+        # opens on sunday at midnight and never closes.
+        if any("close" not in entry for entry in opening_hours):
+            return (Openness.OPEN, weekday_text)
+
         hours = []
 
         # TODO: Transform weekday and time to actual datetimes,
@@ -193,10 +202,6 @@ class Places:
                 close += datetime.timedelta(7)
 
             hours.append(Hours(open, close))
-
-        weekday_text = "\n".join(
-            place_detail["result"]["opening_hours"]["weekday_text"],
-        )
 
         if len(hours) < 1:
             return (Openness.CLOSED, weekday_text)

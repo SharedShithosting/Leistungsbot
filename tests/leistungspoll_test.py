@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from datetime import datetime
 
 import pytest
@@ -185,6 +186,7 @@ def test_aborting_the_open_hours_sends_nothing(app, google):
     support.press(app, {"🍻open_hours_checked": False})
 
     support.assert_no_dev_error(app)
+    support.assert_said(app, "Halt Stop.")
     app.bot.send_poll.assert_not_called()
 
 
@@ -229,3 +231,41 @@ def test_cancel_clears_the_state(app):
     support.assert_no_dev_error(app)
     support.assert_said(app, "Halt Stop.")
     assert support.state_of(app) is None
+
+
+@pytest.mark.parametrize(
+    "button",
+    [{"🍻poll_date": "05.01.2027"}, {"🍻open_hours_checked": True}],
+)
+def test_buttons_from_before_a_restart_say_so(app, button):
+    support.press(app, button)
+
+    support.assert_no_dev_error(app)
+    support.assert_said(app, "i kann ka poll findn")
+    app.bot.send_poll.assert_not_called()
+
+
+def pick_another_date(app) -> None:
+    support.press(app, {"🍻poll_date": None})
+    support.pick_calendar_date(
+        app,
+        date.today().replace(year=date.today().year + 1, month=3, day=15),
+    )
+
+
+def test_a_calendar_from_before_a_restart_says_so(app):
+    # nobody has started a poll, as far as the bot remembers
+    pick_another_date(app)
+
+    support.assert_no_dev_error(app)
+    support.assert_said(app, "i kann ka poll findn")
+
+
+def test_a_failure_behind_the_calendar_is_reported(app, google, monkeypatch):
+    monkeypatch.setattr("leistungsbot.handlers.polls.time.sleep", lambda s: 0)
+    google.checkOpenHours.side_effect = RuntimeError("google is down")
+    start_poll(app)
+
+    pick_another_date(app)
+
+    support.assert_said(app, "Hi Devs")

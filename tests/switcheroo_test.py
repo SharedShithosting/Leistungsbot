@@ -87,6 +87,8 @@ def test_switching_updates_the_database(app, db):
         LOCATION_B["key"],  # new location
     )
     support.assert_said(app, "Ok, donn gemma am 04.08.2026 ins Bar B")
+    # where it was asked: not everybody has a private chat with the bot
+    assert app.bot.send_message.call_args.args[0] == support.GROUP_CHAT_ID
     assert support.state_of(app) is None
 
 
@@ -115,3 +117,20 @@ def test_lost_context_aborts_instead_of_switching(app, db):
     support.assert_said(app, "Could not find Leistungstag in UserContext")
     db.switchLeistungstagLocation.assert_not_called()
     assert support.state_of(app) is None
+
+
+def test_a_failing_lookup_is_reported(app, db):
+    """And does not leave the handler, which would stop the polling"""
+    db.getLeistungstagByNumber.side_effect = OverflowError("too large")
+
+    pick_leistungstag(app, "9" * 30)
+
+    support.assert_said(app, "Hi Devs")
+
+
+def test_a_failing_permission_check_is_reported(app):
+    app.bot.get_chat_member.side_effect = RuntimeError("telegram is down")
+
+    support.send_command(app, "/switcheroo")
+
+    support.assert_said(app, "Hi Devs")

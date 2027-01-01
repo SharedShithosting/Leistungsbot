@@ -161,6 +161,12 @@ class PollLifecycleHandlers:
             self.helper.report_error(message, error)
 
     def switcheroo(self, message: telebot.types.Message) -> None:
+        try:
+            self.start_switcheroo(message)
+        except Exception as error:
+            self.helper.report_error(message, error)
+
+    def start_switcheroo(self, message: telebot.types.Message) -> None:
         if not self.helper.sender_has_permission(message):
             self.bot.reply_to(
                 message,
@@ -179,6 +185,15 @@ class PollLifecycleHandlers:
         )
 
     def switcheroo_leistungstag_number(
+        self,
+        message: telebot.types.Message,
+    ) -> None:
+        try:
+            self.process_leistungstag_number(message)
+        except Exception as error:
+            self.helper.report_error(message, error)
+
+    def process_leistungstag_number(
         self,
         message: telebot.types.Message,
     ) -> None:
@@ -268,7 +283,7 @@ class PollLifecycleHandlers:
             )
 
             self.bot.send_message(
-                message.from_user.id,
+                message.chat.id,
                 f"Ok, donn gemma am {lt['date'].strftime('%d.%m.%Y')} ins {info['name']}",
             )
             self.bot.delete_state(message.from_user.id, message.chat.id)

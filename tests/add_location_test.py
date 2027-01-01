@@ -104,6 +104,7 @@ def test_approving_writes_the_location(app, db, google):
         "Bar A",
         support.ADMIN_USER_ID,
     )
+    support.assert_said(app, "jetzt auf da Listn")
 
 
 def test_duplicate_location_is_reported(app, db):
@@ -116,6 +117,7 @@ def test_duplicate_location_is_reported(app, db):
 
     support.assert_no_dev_error(app)
     support.assert_said(app, "Des isch scho drin, du deppata!")
+    support.assert_not_said(app, "jetzt auf da Listn")
 
 
 def test_rejecting_offers_the_other_candidates_again(app, db):

@@ -238,6 +238,11 @@ class CallbackHandlers:
                             call.message.chat.id,
                             "Des isch scho drin, du deppata!",
                         )
+                    else:
+                        self.bot.send_message(
+                            call.message.chat.id,
+                            "Passt, de Location is jetzt auf da Listn!",
+                        )
             elif cmd == "cancel":
                 # call.from_user, not call.message.from_user: the message
                 # the button sits on was sent by the bot
@@ -377,12 +382,7 @@ class CallbackHandlers:
                 self.press_message(call, val)
             elif cmd == "poll_date":
                 if val:
-                    if not self.context_of(call).poller:
-                        self.helper.bot.send_message(
-                            call.message.chat_id,
-                            "Da is wohl was schiefglaufen, i kann ka poll findn...",
-                        )
-                    else:
+                    if self.poller_of(call):
                         self.check_open_hours_before_sending(
                             call,
                             datetime.strptime(

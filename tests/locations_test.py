@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import date
 from unittest.mock import MagicMock
 
 import pytest
@@ -160,6 +161,7 @@ def test_a_rating_is_stored(private, db):
 
     db.rateLocationKey.assert_called_once()
     assert db.rateLocationKey.call_args.args[2] == pytest.approx(4)
+    support.assert_said(private, "Danke, dei Bewertung")
 
 
 @pytest.mark.parametrize("text", ["hallo", "🌕" * 8, "🌕"])
@@ -200,14 +202,18 @@ def test_rating_twice_is_called_out(private, db):
     )
 
     support.assert_said(private, "WAHLBETRUG")
+    support.assert_not_said(private, "Danke")
 
 
-def test_rating_without_a_past_leistungstag_is_reported(app, db):
-    db.getLeistungsTags.return_value = []
+@pytest.mark.parametrize("nothing", [[], None])
+def test_rating_without_a_past_leistungstag_says_so(app, db, nothing):
+    db.getLeistungsTags.return_value = nothing
 
     rate_command(app)
 
-    support.assert_said(app, "Hi Devs")
+    support.assert_no_dev_error(app)
+    support.assert_said(app, "Do woa nu kan Leistungstag")
+    assert support.state_of(app) is None
 
 
 def test_only_the_named_location_is_removed(app, db):
@@ -239,3 +245,16 @@ def test_a_long_name_fits_into_the_button(app, name):
     assert len(data.encode()) <= 64
     assert name.startswith(json.loads(data)["🍻q"])
     assert len(json.loads(data)["🍻q"]) >= 25
+
+
+def test_a_visited_location_stays(live, db):
+    """Any name can be typed, not only the ones on the keyboard"""
+    live.db.addLocation("place-a", "Bar A")
+    live.db.addLeistungsTag(date(2026, 8, 4), "Bar A", 1, 2, 1)
+    support.send_command(live, "/remove_location")
+
+    support.send_command(live, "Bar A")
+
+    support.assert_no_dev_error(live)
+    support.assert_said(live, "De kaun i ned löschen")
+    assert live.db.getLocationKey("Bar A")

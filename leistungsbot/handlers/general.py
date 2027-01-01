@@ -298,8 +298,9 @@ class GeneralHandlers:
         original_message: telebot.types.Message,
         leistungstag_id,
     ):
-        command_parts = original_message.text.strip().split()
-        msg = " ".join(command_parts[1:])
+        # line by line, a message may have more than one
+        text = original_message.text.strip().split(maxsplit=1)[1]
+        msg = "\n".join(" ".join(line.split()) for line in text.splitlines())
 
         if leistungstag_id is not None:
             leistungstag = self.helper.db.getLeistungstag(leistungstag_id)
