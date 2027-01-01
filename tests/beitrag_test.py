@@ -47,7 +47,11 @@ def buttons(app):
 def press(app, data, user_id=support.ADMIN_USER_ID):
     app.outbox.clear()
     support.press(
-        app, data, user_id=user_id, chat_id=user_id, chat_type="private"
+        app,
+        data,
+        user_id=user_id,
+        chat_id=user_id,
+        chat_type="private",
     )
     support.assert_no_dev_error(app)
 

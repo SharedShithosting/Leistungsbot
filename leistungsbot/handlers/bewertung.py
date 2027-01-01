@@ -90,7 +90,10 @@ class BewertungHandlers:
                 self.star_button(name, key, index, 0),
                 *(
                     self.star_button(
-                        f"✓ {n}" if n == moons else str(n), key, index, n
+                        f"✓ {n}" if n == moons else str(n),
+                        key,
+                        index,
+                        n,
                     )
                     for n in range(1, kriterien.BEST + 1)
                 ),

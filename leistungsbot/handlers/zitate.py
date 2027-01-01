@@ -90,7 +90,7 @@ class ZitatHandlers:
             if quote[
                 "user_id"
             ] != call.from_user.id and not self.helper.user_has_permission(
-                call.from_user.id
+                call.from_user.id,
             ):
                 self.bot.reply_to(
                     call.message,
