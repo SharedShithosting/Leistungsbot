@@ -53,10 +53,7 @@ def press(app, data, user_id=support.ADMIN_USER_ID, message_id=1):
         user_id=user_id,
         chat_id=user_id,
         chat_type="private",
-<<<<<<< HEAD
         message_id=message_id,
-=======
->>>>>>> origin/claude/project-thread-cvg1jx
     )
     support.assert_no_dev_error(app)
 
@@ -151,8 +148,31 @@ def test_a_double_tap_on_a_part(kassa):
     data = buttons(kassa)[0]
     press(kassa, data)
     press(kassa, data)
-    support.assert_said(kassa, "hob i scho")
+    support.assert_said(kassa, "Alma hob i scho")
     assert kassa.db.getPaid(YEAR) == {kassa.alma: 1000}
+
+
+def test_two_names_on_the_same_list(kassa):
+    """Two quick taps, before the list is gone"""
+    command(kassa, "/bezahlt")
+    for data in buttons(kassa):
+        press(kassa, data)
+    assert kassa.db.getPaid(YEAR) == {kassa.alma: 2000, kassa.bertl: 2000}
+
+
+def test_the_log_has_no_amounts_for_the_group(kassa):
+    command(kassa, "/bezahlt")
+    press(kassa, buttons(kassa)[0])
+    command(kassa, "/adminlog")
+    support.assert_said(kassa, "20,00 €")
+    command(
+        kassa,
+        "/adminlog",
+        chat_id=support.LEISTUNGSCHAT_ID,
+        chat_type="supergroup",
+    )
+    support.assert_said(kassa, "member: Alma")
+    support.assert_not_said(kassa, "€")
 
 
 def test_the_euro_sign_may_stand_alone(kassa):

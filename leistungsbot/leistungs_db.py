@@ -472,6 +472,14 @@ class LeistungsDB(
             )
         self.announce_rating(location_key)
 
+    def hasRated(self, location_key: int, user_id: int) -> bool:
+        row = self.cursor().execute(
+            'SELECT 1 FROM "location_rating" '
+            'WHERE "location" = ? AND "member" = ?;',
+            (location_key, self.getUserKey(user_id)),
+        )
+        return row.fetchone() is not None
+
     def getCriteriaRatings(
         self,
         location_key: int,

@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from datetime import date
 from pathlib import Path
 
@@ -52,6 +53,9 @@ PHOTO_SIZE = (1280, 1280)
 
 #: Otherwise every emoji is a picture that marp loads from a cdn
 MARP_CONFIG = '{"options": {"emoji": {"unicode": false, "shortcode": false}}}'
+#: Held while one is made. A browser at a time is enough, and so is one of
+#: the two threads that answer people.
+MAKING = threading.Lock()
 #: Seconds marp gets, browser included
 TIMEOUT = 180
 

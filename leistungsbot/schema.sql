@@ -210,7 +210,7 @@ CREATE TABLE IF NOT EXISTS "payments" (
   "paid_at"     TIMESTAMP NOT NULL,
   -- a telegram user id
   "recorded_by" INTEGER   NOT NULL,
-  -- the message with the button, which counts once however often it is
+  -- the button, as chat:message:member. It counts once, however often it is
   -- pressed. NULL for a payment without one.
   "button"      TEXT      UNIQUE
 );

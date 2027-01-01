@@ -17,6 +17,7 @@ import logging
 import threading
 from datetime import date
 from datetime import datetime
+from datetime import timedelta
 
 from telebot.types import InputMediaDocument
 from telebot.types import InputMediaPhoto
@@ -87,8 +88,18 @@ class FotoHandlers:
         if not latest:
             self.bot.reply_to(message, "Do woa nu kan Leistungstag.")
             return
-        # there may have been two on the same day
-        candidates = db.getLeistungstageByDate(latest[0]["date"])
+        # There may have been two on the same day, and one the day before that
+        # is still asked about.
+        day = latest[0]["date"]
+        candidates = db.getLeistungstageByDate(day) + [
+            leistungstag
+            for leistungstag in db.getLeistungstageByDate(
+                day - timedelta(days=1),
+            )
+            or []
+            if not OFFICIAL.keys()
+            <= {photo["kind"] for photo in db.getPhotos(leistungstag["key"])}
+        ]
         buttons = []
         for leistungstag in candidates:
             key = leistungstag["key"]

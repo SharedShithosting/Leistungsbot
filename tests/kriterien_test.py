@@ -146,6 +146,16 @@ def test_a_button_that_does_not_exist(evening, value):
     evening.bot.edit_message_text.assert_not_called()
 
 
+def test_a_double_tap_does_not_look_like_a_loss(evening):
+    stars(evening, 0, 5)
+    done(evening)
+    evening.bot.edit_message_text.reset_mock()
+    done(evening)
+    evening.bot.edit_message_text.assert_not_called()
+    support.assert_not_said(evening, "Ans braucht i scho")
+    support.assert_said(evening, "eh scho obgstimmt")
+
+
 def test_what_was_forgotten_is_asked_again(evening):
     """The moons are not written down before the end"""
     stars(evening, 0, 5)

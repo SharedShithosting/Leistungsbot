@@ -186,7 +186,7 @@ class KassaHandlers:
         amount = amount or fee - db.getPaid(year).get(key, 0)
         # only a button press has one, and it is the message of the button
         pressed = getattr(update, "message", None)
-        button = f"{chat.id}:{pressed.message_id}" if pressed else None
+        button = f"{chat.id}:{pressed.message_id}:{key}" if pressed else None
         payment = (
             db.addPayment(key, year, amount, update.from_user.id, fee, button)
             if amount > 0
@@ -198,7 +198,7 @@ class KassaHandlers:
                 (
                     f"{name} hot fia {year} scho zoiht."
                     if db.getPaid(year).get(key, 0) >= fee
-                    else "De Zahlung hob i scho aufgschriebn."
+                    else f"De Zahlung von {name} hob i scho aufgschriebn."
                 ),
             )
             return

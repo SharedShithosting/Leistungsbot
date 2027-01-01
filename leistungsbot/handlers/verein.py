@@ -218,9 +218,14 @@ class VereinHandlers:
                     "oiso zum Beispü /adminlog 20",
                 )
                 return
+            entries = self.helper.db.getAdminLog(int(arguments[0]))
+            if not self.is_confidential(message.chat):
+                # who has paid how much is not for everybody
+                for entry in entries:
+                    entry["details"].pop("amount", None)
             lines = [
                 adminlog.describe(entry, self.helper.dateformat)
-                for entry in self.helper.db.getAdminLog(int(arguments[0]))
+                for entry in entries
             ]
             self.helper.send_lines(
                 message.chat.id,

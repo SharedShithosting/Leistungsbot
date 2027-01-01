@@ -219,6 +219,13 @@ def test_the_command_sends_it_to_who_asked(year, marp):
     support.assert_no_dev_error(year)
 
 
+def test_one_at_a_time(year, marp):
+    with slideshow.MAKING:
+        support.send_command(year, "/slideshow 2026")
+    support.assert_said(year, "eh scho")
+    assert marp == []
+
+
 def test_a_year_without_leistungstage(year, marp):
     support.send_command(year, "/slideshow 2020")
     support.assert_said(year, "nix zum zöhn")

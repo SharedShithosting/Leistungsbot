@@ -151,28 +151,32 @@ class BewertungHandlers:
         chat_id = call.message.chat.id
         if self.is_a_stranger(call.from_user, chat_id):
             return False
-        context = self.context_of(call)
-        with context.rating:
-            given = context.ratings.pop(key, None)
-            if not given:
-                # after a restart the message may still show some
-                self.show_rating(call, key, {})
-                self.bot.send_message(chat_id, "Ans braucht i scho.")
-                return True
         leistungstag = db.getLeistungstag(key)
         if leistungstag is None or leistungstag["date"] > date.today():
             self.bot.send_message(chat_id, "Den Leistungstag gibts nimma.")
             return False
-        db.rememberMember(call.from_user.id, call.from_user.full_name)
-        try:
-            db.rateByCriteria(
-                leistungstag["location"],
-                call.from_user.id,
-                given,
-            )
-        except sqlite3.IntegrityError:
-            answer = "WAHLBETRUG!! Du host schomoi obgstimmt."
-        else:
-            answer = "Danke, dei Bewertung is gspeichert!"
+        context = self.context_of(call)
+        # until it is saved, or a second tap would find nothing at all
+        with context.rating:
+            given = context.ratings.pop(key, None)
+            if given:
+                answer = self.save_rating(call.from_user, leistungstag, given)
+            elif db.hasRated(leistungstag["location"], call.from_user.id):
+                answer = "Du host eh scho obgstimmt."
+            else:
+                # after a restart the message may still show some
+                self.show_rating(call, key, {})
+                self.bot.send_message(chat_id, "Ans braucht i scho.")
+                return True
         self.bot.send_message(chat_id, answer)
         return False
+
+    def save_rating(self, user, leistungstag: dict, given: dict) -> str:
+        """! @returns What to tell them"""
+        db = self.helper.db
+        db.rememberMember(user.id, user.full_name)
+        try:
+            db.rateByCriteria(leistungstag["location"], user.id, given)
+        except sqlite3.IntegrityError:
+            return "WAHLBETRUG!! Du host schomoi obgstimmt."
+        return "Danke, dei Bewertung is gspeichert!"

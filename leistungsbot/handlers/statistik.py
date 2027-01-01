@@ -108,8 +108,14 @@ class StatistikHandlers:
             if not leistungs_statistik.visits(self.helper.db, year):
                 self.bot.reply_to(message, "Do gibts nu nix zum zöhn.")
                 return
-            self.bot.reply_to(message, "I bastl, des dauert a bissl ...")
-            self.helper.send_slideshow(message.chat.id, year)
+            if not slideshow.MAKING.acquire(blocking=False):
+                self.bot.reply_to(message, "I bastl eh scho an ana.")
+                return
+            try:
+                self.bot.reply_to(message, "I bastl, des dauert a bissl ...")
+                self.helper.send_slideshow(message.chat.id, year)
+            finally:
+                slideshow.MAKING.release()
         except Exception as error:
             self.helper.report_error(message, error)
 

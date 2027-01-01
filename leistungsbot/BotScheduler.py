@@ -306,7 +306,8 @@ class Scheduler:
 
     @job
     def make_slideshow(self, year: int) -> None:
-        self.helper.send_slideshow(lc.config["leistungschat_id"], year)
+        with slideshow.MAKING:
+            self.helper.send_slideshow(lc.config["leistungschat_id"], year)
 
     @job
     def remind_of_fees(self) -> None:

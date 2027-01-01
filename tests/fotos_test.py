@@ -398,6 +398,17 @@ def test_two_on_the_same_day(chat):
     assert len(chat.db.getPhotos(other)) == 1
 
 
+def test_the_one_from_yesterday_can_still_get_its_photos(chat):
+    chat.db.addLeistungsTag(date(2026, 8, 5), "Bar A", 3, 4, 3)
+    payload, buttons = offer(chat)
+    assert len(buttons) == 5
+    for kind in ("gruppe", "unterschrift"):
+        payload, _ = offer(chat, name=kind)
+        press(chat, {"🍻foto": [chat.key, kind]}, payload)
+    _, buttons = offer(chat)
+    assert len(buttons) == 3
+
+
 def test_vergiss_needs_a_reply(chat):
     support.send_command(chat, "/vergiss", chat_id=support.LEISTUNGSCHAT_ID)
     support.assert_said(chat, "Antwort")

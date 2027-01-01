@@ -29,7 +29,7 @@ class PaymentTables:
         """! Writes down that somebody paid
 
         @param recorded_by The telegram user who took the money
-        @param button The message whose button was pressed
+        @param button What tells the button from others, if one was pressed
         @returns The key, or `None` if they have paid `fee` already, or that
                  button has been pressed before
         """
