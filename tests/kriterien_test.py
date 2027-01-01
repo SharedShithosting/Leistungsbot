@@ -23,20 +23,29 @@ ME = support.ADMIN_USER_ID
 @pytest.fixture
 def evening(live, monkeypatch):
     monkeypatch.setitem(
-        lc.config, "rating_criteria", ["🍺 Bier", "🍽 Essen", "🧾 Service"]
+        lc.config,
+        "rating_criteria",
+        ["🍺 Bier", "🍽 Essen", "🧾 Service"],
     )
     live.db.addLocation("place-a", "Bar A")
     live.key = live.db.addLeistungsTag(date(2026, 8, 4), "Bar A", 1, 2, 1)
     live.location = live.db.getLocationKey("Bar A")
     support.send_command(
-        live, "/rate_location", chat_type="private", chat_id=ME
+        live,
+        "/rate_location",
+        chat_type="private",
+        chat_id=ME,
     )
     return live
 
 
 def press(app, data, user_id=ME):
     support.press(
-        app, data, user_id=user_id, chat_id=user_id, chat_type="private"
+        app,
+        data,
+        user_id=user_id,
+        chat_id=user_id,
+        chat_type="private",
     )
     support.assert_no_dev_error(app)
 
