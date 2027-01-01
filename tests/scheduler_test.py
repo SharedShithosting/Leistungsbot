@@ -86,6 +86,9 @@ def test_the_expected_jobs_are_registered(scheduler):
         "check_locations_monthly",
         "ask_for_no_shows",
         "ask_for_ratings",
+        "ask_for_photos",
+        "remind_of_fees",
+        "send_slideshow",
     }
 
 

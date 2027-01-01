@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import logging
 import os
@@ -30,9 +31,11 @@ from telebot.types import ReplyKeyboardMarkup
 from telegram_bot_calendar import LSTEP
 from telegram_bot_calendar import DetailedTelegramCalendar
 
+from leistungsbot import kriterien
 from leistungsbot import leistungs_calendar
 from leistungsbot import leistungs_config as lc
 from leistungsbot import mentions
+from leistungsbot import slideshow
 from leistungsbot import vorschlag
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_db import LeistungsDB
@@ -343,16 +346,6 @@ class Helper:
         markup = ReplyKeyboardMarkup(row_width=1, one_time_keyboard=True)
         for location in locations:
             markup.add(KeyboardButton(location[0]))
-        return markup
-
-    def rating_choices(self) -> list[str]:
-        """! Every rating there is, 0 to 5 in quarters"""
-        return [self.get_stars(i / 4) for i in range(21)]
-
-    def rating_keyboard(self):
-        markup = ReplyKeyboardMarkup(row_width=1, one_time_keyboard=True)
-        for stars in self.rating_choices():
-            markup.add(KeyboardButton(stars))
         return markup
 
     def virgine_location_button(self):
@@ -818,6 +811,28 @@ class Helper:
             path.unlink(missing_ok=True)
         return name
 
+    def send_slideshow(self, chat_id, year: int) -> None:
+        """! Sends the look back at a year as a file"""
+
+        def download(file_id: str) -> bytes:
+            file = self.bot.get_file(file_id)
+            return self.bot.download_file(file.file_path)
+
+        text = slideshow.markdown(
+            self.db,
+            self.google,
+            year,
+            download=download,
+        )
+        extension, content = slideshow.render(text)
+        self.bot.send_document(
+            chat_id,
+            io.BytesIO(content),
+            visible_file_name=f"leistungsjahr_{year}.{extension}",
+            caption=f"🍻 Unser Leistungsjahr {year}",
+            timeout=120,
+        )
+
     def remove_location(self, locationname) -> bool:
         """! @returns Whether there is a location of that name"""
         key = self.db.getLocationKey(locationname)
@@ -854,12 +869,17 @@ class Helper:
             res += "🌘"
         return res.ljust(5, "🌑")
 
-    def get_rating(self, rating: str):
+    def title_of(self, leistungstag: dict) -> str:
+        """! What a leistungstag is called, with its number"""
+        kind = {
+            LeistungsTyp.KONKURENZ: "Konkurrenz Leistungstag",
+            LeistungsTyp.ZUSATZ: "Leistungstag Zusatztermin",
+            LeistungsTyp.JAHRES: "Jahresleistungstag",
+        }.get(leistungstag["type"], "Leistungstag")
         return (
-            rating.count("🌕")
-            + rating.count("🌖") * 0.75
-            + rating.count("🌗") * 0.5
-            + rating.count("🌘") * 0.25
+            f"{kind} {self.db.getLeistungstagNumber(leistungstag)}: "
+            f"{self.db.getLocationName(leistungstag['location'])}, "
+            f"{leistungstag['date'].strftime(self.dateformat)}"
         )
 
     def send_history_info(self, chat_id, leistungstag_key: int):
@@ -879,10 +899,28 @@ class Helper:
             )
         )
 
+        criteria = self.db.getCriteriaRatings(ld["location"])
+        for name in kriterien.in_order(criteria):
+            message += self.escape_markdown(
+                f"\n{name}: {criteria[name][0]:.2f}",
+            )
+
+        buttons = []
+        photos = len(self.db.getPhotos(leistungstag_key))
+        if photos:
+            buttons.append(
+                (f"📷 Fotos ({photos})", {"🍻album": [leistungstag_key, 0]}),
+            )
+        quotes = len(self.db.getQuotes(leistungstag_key))
+        if quotes:
+            buttons.append(
+                (f"💬 Zitate ({quotes})", {"🍻quotes": leistungstag_key}),
+            )
         self.bot.send_message(
             chat_id,
             message,
             parse_mode="MarkdownV2",
+            reply_markup=self.buttons(buttons) if buttons else None,
         )
 
     def send_location_info2(self, chat_id, location_key: int):

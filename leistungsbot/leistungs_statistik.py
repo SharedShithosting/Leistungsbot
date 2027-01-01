@@ -18,10 +18,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from leistungsbot import kriterien
 from leistungsbot.db_members import CAME
 
 #: How long the rankings are
 TOP = 5
+
+#: `leistungstag.type` in words, see `BotHelper.LeistungsTyp`
+TYPES = {1: "normal", 2: "Konkurrenz", 3: "Zusatz", 4: "Jahres"}
 
 
 @dataclass(frozen=True)
@@ -29,6 +33,21 @@ class RatedLocation:
     name: str
     rating: float
     votes: int
+
+
+@dataclass(frozen=True)
+class Visit:
+    key: int
+    #: of the location, like everything below
+    location: int
+    name: str
+    date: date
+    type: int
+    rating: float | None
+    lat: float
+    lng: float
+    #: whether the group had not been there before
+    first: bool
 
 
 @dataclass(frozen=True)
@@ -56,6 +75,8 @@ class Statistik:
     #: different locations visited
     locations: int
     top_locations: list[RatedLocation]
+    #: the best location by each criterion, see `leistungsbot.kriterien`
+    best_by_criterion: dict[str, RatedLocation]
     attendance: Attendance
 
     @property
@@ -104,13 +125,60 @@ def collect(db, year: int = None, today: date = None) -> Statistik:
         'GROUP BY "l"."key" '
         f'ORDER BY "rating" DESC, "votes" DESC, "name" LIMIT {TOP};',
     )
+    by_criterion: dict[str, RatedLocation] = {}
+    for row in rows(
+        'SELECT "r"."criterion" AS "criterion", "l"."name" AS "name", '
+        'AVG("r"."rating") AS "rating", COUNT(*) AS "votes" '
+        'FROM "criterion_rating" "r" '
+        'JOIN "locations" "l" ON "l"."key" = "r"."location" '
+        'WHERE "l"."key" IN '
+        '(SELECT "location" FROM "leistungstag" "lt" WHERE {where}) '
+        'GROUP BY "r"."criterion", "l"."key" '
+        'ORDER BY "rating" DESC, "votes" DESC, "l"."name";',
+    ):
+        # best first, so the first one of each criterion is it
+        by_criterion.setdefault(
+            row.pop("criterion"),
+            RatedLocation(row["name"], row["rating"], row["votes"]),
+        )
     return Statistik(
         by_type={row["type"]: row["n"] for row in by_type},
         by_year={row["year"]: row["n"] for row in by_year},
         locations=locations[0]["n"],
         top_locations=[RatedLocation(**row) for row in top_locations],
+        best_by_criterion={
+            name: by_criterion[name]
+            for name in kriterien.in_order(by_criterion)
+        },
         attendance=attendance(rows),
     )
+
+
+def visits(db, year: int = None, today: date = None) -> list[Visit]:
+    """! Every leistungstag, in order
+
+    @param year Only those of this year. Whether a visit was the first one
+                is about all years nevertheless.
+    """
+    cursor = db.cursor(dictionary=True)
+    cursor.execute(
+        'SELECT "lt"."key", "lt"."location", "l"."name", "lt"."date", '
+        '"lt"."type", "l"."lat", "l"."lng", '
+        '(SELECT AVG(MIN("rating", 5)) FROM "location_rating" '
+        'WHERE "location" = "l"."key") AS "rating" '
+        'FROM "leistungstag" "lt" '
+        'JOIN "locations" "l" ON "l"."key" = "lt"."location" '
+        'WHERE "lt"."date" < ? ORDER BY "lt"."date", "lt"."key";',
+        (today or date.today(),),
+    )
+    been_to = set()
+    found = []
+    for row in db.convert(cursor.fetchall()) or []:
+        first = row["location"] not in been_to
+        been_to.add(row["location"])
+        if year is None or row["date"].year == year:
+            found.append(Visit(**row, first=first))
+    return found
 
 
 def attendance(rows) -> Attendance:

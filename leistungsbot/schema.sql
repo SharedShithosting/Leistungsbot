@@ -98,6 +98,16 @@ CREATE TABLE IF NOT EXISTS "location_rating" (
 CREATE INDEX IF NOT EXISTS "location_rating_member"
   ON "location_rating" ("member");
 
+-- What the "rating" of a member in `location_rating` is the mean of. Nothing
+-- in here for the ratings from before there were criteria.
+CREATE TABLE IF NOT EXISTS "criterion_rating" (
+  "location"  INTEGER NOT NULL REFERENCES "locations" ("key"),
+  "member"    INTEGER NOT NULL REFERENCES "members" ("key"),
+  "criterion" TEXT    NOT NULL,
+  "rating"    INTEGER NOT NULL,
+  PRIMARY KEY ("location", "member", "criterion")
+);
+
 -- One row per member who answered the poll, whatever the answer was: no row
 -- means "has not voted", which is not the same as "said no".
 CREATE TABLE IF NOT EXISTS "participants" (
@@ -152,6 +162,57 @@ CREATE TABLE IF NOT EXISTS "application_votes" (
   "approve"     INTEGER   NOT NULL,
   "at"          TIMESTAMP NOT NULL,
   PRIMARY KEY ("application", "user_id")
+);
+
+-- What somebody said in the leistungschat. The author is not a reference to
+-- `members`: being quoted does not make anybody one.
+CREATE TABLE IF NOT EXISTS "quotes" (
+  "key"          INTEGER   PRIMARY KEY AUTOINCREMENT,
+  -- NULL for the group itself and for channels
+  "user_id"      INTEGER,
+  "name"         TEXT      NOT NULL,
+  "text"         TEXT      NOT NULL,
+  "message_id"   INTEGER   NOT NULL UNIQUE,
+  "said"         TIMESTAMP NOT NULL,
+  -- a telegram user id
+  "saved_by"     INTEGER   NOT NULL,
+  "saved_at"     TIMESTAMP NOT NULL,
+  "leistungstag" INTEGER REFERENCES "leistungstag" ("key")
+);
+
+-- Only what telegram needs to send a photo again. The photos themselves stay
+-- out of the database, which is sent around as a backup every week.
+CREATE TABLE IF NOT EXISTS "leistungstag_photos" (
+  "key"            INTEGER   PRIMARY KEY AUTOINCREMENT,
+  "leistungstag"   INTEGER   NOT NULL REFERENCES "leistungstag" ("key"),
+  -- 'gruppe', 'unterschrift' or 'album'
+  "kind"           TEXT      NOT NULL,
+  "file_id"        TEXT      NOT NULL,
+  "file_unique_id" TEXT      NOT NULL,
+  -- sent as a file rather than as a photo, telegram tells them apart
+  "document"       INTEGER   NOT NULL DEFAULT 0,
+  -- a telegram user id, NULL for an anonymous admin
+  "sender"         INTEGER,
+  "sent_at"        TIMESTAMP NOT NULL,
+  -- the message in the leistungschat, for what is in the album
+  "message_id"     INTEGER,
+  UNIQUE ("leistungstag", "file_unique_id")
+);
+
+-- Membership fees. Several rows for somebody who pays in parts.
+CREATE TABLE IF NOT EXISTS "payments" (
+  "key"         INTEGER   PRIMARY KEY AUTOINCREMENT,
+  "member"      INTEGER   NOT NULL REFERENCES "members" ("key"),
+  -- the year it is for, not the one it was paid in
+  "period"      INTEGER   NOT NULL,
+  -- in cents
+  "amount"      INTEGER   NOT NULL,
+  "paid_at"     TIMESTAMP NOT NULL,
+  -- a telegram user id
+  "recorded_by" INTEGER   NOT NULL,
+  -- the button, as chat:message:member. It counts once, however often it is
+  -- pressed. NULL for a payment without one.
+  "button"      TEXT      UNIQUE
 );
 
 -- No foreign keys, on purpose: an entry outlives what it is about.

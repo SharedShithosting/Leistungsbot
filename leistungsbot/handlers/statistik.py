@@ -8,19 +8,19 @@
 
 from __future__ import annotations
 
+import io
+import logging
 import re
+from datetime import date
 
+from telebot.types import InputFile
+from telebot.types import InputMediaPhoto
+
+from leistungsbot import diagramme
 from leistungsbot import leistungs_config as lc
 from leistungsbot import leistungs_statistik
-from leistungsbot.BotHelper import LeistungsTyp
-
-#: `leistungstag.type`, in words
-TYPES = {
-    LeistungsTyp.NORMAL: "normal",
-    LeistungsTyp.KONKURENZ: "Konkurrenz",
-    LeistungsTyp.ZUSATZ: "Zusatz",
-    LeistungsTyp.JAHRES: "Jahres",
-}
+from leistungsbot import slideshow
+from leistungsbot.leistungs_statistik import TYPES
 
 
 class StatistikHandlers:
@@ -68,6 +68,56 @@ class StatistikHandlers:
             message.chat.id,
             self.statistik_text(stats, year, with_names=in_the_group),
         )
+        self.send_charts(message.chat.id, stats, year)
+
+    def send_charts(self, chat_id, stats, year) -> None:
+        """! The same again as pictures, which the text does without"""
+        charts = []
+        if len(stats.by_year) > 1:
+            charts.append(lambda: diagramme.per_year(stats.by_year))
+        if stats.top_locations:
+            charts.append(lambda: diagramme.top_rated(stats.top_locations))
+        charts.append(
+            lambda: diagramme.pub_map(
+                leistungs_statistik.visits(self.helper.db, year),
+                self.helper.google,
+            ),
+        )
+        pictures = []
+        for chart in charts:
+            try:
+                pictures.append(InputFile(io.BytesIO(chart()), "chart.png"))
+            except Exception:
+                logging.exception("could not draw a chart")
+        if len(pictures) == 1:
+            self.bot.send_photo(chat_id, pictures[0])
+        elif pictures:
+            self.bot.send_media_group(
+                chat_id,
+                [InputMediaPhoto(picture) for picture in pictures],
+            )
+
+    def slideshow(self, message):
+        try:
+            if self.refused(message):
+                return
+            year = self.year_of(message, "/slideshow")
+            if year is False:
+                return
+            year = year or slideshow.default_year(date.today())
+            if not leistungs_statistik.visits(self.helper.db, year):
+                self.bot.reply_to(message, "Do gibts nu nix zum zöhn.")
+                return
+            if not slideshow.MAKING.acquire(blocking=False):
+                self.bot.reply_to(message, "I bastl eh scho an ana.")
+                return
+            try:
+                self.bot.reply_to(message, "I bastl, des dauert a bissl ...")
+                self.helper.send_slideshow(message.chat.id, year)
+            finally:
+                slideshow.MAKING.release()
+        except Exception as error:
+            self.helper.report_error(message, error)
 
     def statistik_text(self, stats, year, with_names: bool) -> str:
         title = f"📊 Leistungsstatistik {year or ''}".strip()
@@ -95,6 +145,14 @@ class StatistikHandlers:
                     f"{self.helper.get_stars(location.rating)} "
                     f"{location.rating:.2f} ({location.votes}x bewertet)"
                     for place, location in enumerate(stats.top_locations, 1)
+                ],
+            )
+        if stats.best_by_criterion:
+            blocks.append(
+                ["Des Beste in jeder Disziplin:"]
+                + [
+                    f"{criterion}: {best.name} {best.rating:.2f}"
+                    for criterion, best in stats.best_by_criterion.items()
                 ],
             )
         blocks.append(self.attendance_lines(stats.attendance, with_names))

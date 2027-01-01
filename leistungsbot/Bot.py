@@ -29,10 +29,14 @@ from leistungsbot.BotScheduler import Scheduler
 from leistungsbot.handlers.admin import AdminHandlers
 from leistungsbot.handlers.attendance import AttendanceHandlers
 from leistungsbot.handlers.beitritt import BeitrittHandlers
+from leistungsbot.handlers.bewertung import BewertungHandlers
 from leistungsbot.handlers.callbacks import CallbackHandlers
+from leistungsbot.handlers.fotos import FotoHandlers
 from leistungsbot.handlers.general import GeneralHandlers
 from leistungsbot.handlers.history import HistoryHandlers
+from leistungsbot.handlers.inline import InlineHandlers
 from leistungsbot.handlers.jahres import JahresHandlers
+from leistungsbot.handlers.kassa import KassaHandlers
 from leistungsbot.handlers.kontakt import KontaktHandlers
 from leistungsbot.handlers.lifecycle import PollLifecycleHandlers
 from leistungsbot.handlers.locations import LocationHandlers
@@ -41,6 +45,7 @@ from leistungsbot.handlers.statistik import StatistikHandlers
 from leistungsbot.handlers.testmodus import TestmodusHandlers
 from leistungsbot.handlers.verein import VereinHandlers
 from leistungsbot.handlers.votes import VoteHandlers
+from leistungsbot.handlers.zitate import ZitatHandlers
 from leistungsbot.leistungs_db import LeistungsDB
 from leistungsbot.states import LeistungsState
 from leistungsbot.states import UserContext
@@ -82,9 +87,14 @@ class LeistungsBot(
     StatistikHandlers,
     VoteHandlers,
     AttendanceHandlers,
+    BewertungHandlers,
     VereinHandlers,
     JahresHandlers,
     KontaktHandlers,
+    KassaHandlers,
+    ZitatHandlers,
+    FotoHandlers,
+    InlineHandlers,
     BeitrittHandlers,
     AdminHandlers,
     TestmodusHandlers,
@@ -126,8 +136,16 @@ class LeistungsBot(
         ("history", {"commands": Commands.HISTORY.names}),
         ("search_history", {"commands": Commands.SUCHE.names}),
         ("statistik", {"commands": Commands.STATISTIK.names}),
+        ("slideshow", {"commands": Commands.SLIDESHOW.names}),
         ("leaderboard", {"commands": Commands.LEADERBOARD.names}),
         ("noshow", {"commands": Commands.NOSHOW.names}),
+        ("zitat", {"commands": Commands.ZITAT.names}),
+        ("zitate", {"commands": Commands.ZITATE.names}),
+        ("album", {"commands": Commands.ALBUM.names}),
+        ("forget_photo", {"commands": Commands.VERGISS.names}),
+        ("bezahlt", {"commands": Commands.BEZAHLT.names}),
+        ("kassa", {"commands": Commands.KASSA.names}),
+        ("meinbeitrag", {"commands": Commands.MEINBEITRAG.names}),
         ("vorstand", {"commands": Commands.VORSTAND.names}),
         ("set_vorstand", {"commands": Commands.SET_VORSTAND.names}),
         ("members", {"commands": Commands.MITGLIEDER.names}),
@@ -167,7 +185,6 @@ class LeistungsBot(
         ("get_zusatz_location", {"state": LeistungsState.zusatzLocation}),
         ("remove_location", {"state": LeistungsState.removeLocation}),
         ("search_location", {"state": LeistungsState.searchLocation}),
-        ("rate_location", {"state": LeistungsState.rateLocation}),
         ("contact_message", {"state": LeistungsState.contactMessage}),
         (
             "contact_without_text",
@@ -195,6 +212,9 @@ class LeistungsBot(
             "switcheroo_alternate_location",
             {"state": LeistungsState.switcherooAlternateLocation},
         ),
+        # Last: a photo may also be an answer to what a conversation above
+        # has asked for.
+        ("photo", {"content_types": ["photo", "document"]}),
     )
 
     def __init__(self) -> None:
@@ -311,6 +331,7 @@ class LeistungsBot(
             func=None,
         )
 
+        bot.register_inline_handler(self.inline_query, func=lambda query: True)
         bot.register_chat_join_request_handler(self.join_request)
 
         # No `register_poll_answer_handler`: that hands every vote to a pool

@@ -532,6 +532,25 @@ def test_buttons_of_an_earlier_test_do_nothing(real):
     assert real.sandboxes[ME].helper.db.getLeistungstag(1)
 
 
+def test_an_official_photo_stays_private(real):
+    real.bot.send_photo.return_value = SimpleNamespace(message_id=1)
+    key = real.db.addLeistungsTag(date(2026, 8, 4), "Bar A", 1, 2, 1)
+    say(real, "/testmodus")
+    payload = support.message_payload("", **PRIVATE)
+    del payload["text"]
+    payload["photo"] = [
+        {"file_id": "x", "file_unique_id": "y", "width": 1, "height": 1},
+    ]
+    support.send(real, telebot.types.Message.de_json(payload))
+    settle(real)
+    push(real, buttons(real)["Gruppenfoto"], reply_to_message=payload)
+
+    ((args, _kwargs),) = calls(real, "send_photo")
+    assert args == (ME, "x")
+    support.assert_said(real, "🧪 Leistungschat")
+    assert real.db.getPhotos(key) == []
+
+
 def test_a_backup_does_not_pass_for_a_real_one(testing):
     say(testing, "/backup")
     ((_args, kwargs),) = calls(testing, "send_document")
@@ -613,6 +632,16 @@ def test_changes_elsewhere_are_only_described(bot, method, args):
 def test_editing_elsewhere_is_only_described(bot):
     bot.edit_message_text("neich", support.LEISTUNGSCHAT_ID, 1)
     bot.real.edit_message_text.assert_not_called()
+
+
+def test_every_photo_of_an_album_is_redirected(bot):
+    bot.real.send_media_group.return_value = [
+        SimpleNamespace(message_id=1),
+        SimpleNamespace(message_id=2),
+    ]
+    bot.send_media_group(support.LEISTUNGSCHAT_ID, ["a", "b"])
+    bot.real.send_media_group.assert_called_once_with(ME, ["a", "b"])
+    assert bot.was_redirected(support.LEISTUNGSCHAT_ID, 2)
 
 
 def test_what_was_redirected_can_be_changed(bot):

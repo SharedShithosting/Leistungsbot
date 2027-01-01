@@ -9,11 +9,8 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
 
-import telebot
-
-from leistungsbot.BotHelper import LeistungsTyp
+from leistungsbot import leistungs_config as lc
 from leistungsbot.states import LeistungsState
 
 
@@ -95,67 +92,6 @@ class LocationHandlers:
         except Exception as error:
             self.helper.report_error(message, error)
 
-    def rate_location_handler(self, message):
-        try:
-            if message.chat.type != "private":
-                self.helper.bot.reply_to(
-                    message,
-                    "Und wenn ma des ned im Gruppenchat machen, du Bauernschädl?",
-                )
-            else:
-                latest = self.helper.db.getLeistungsTags(
-                    LeistungsTyp.NORMAL,
-                    max_results=1,
-                    before=datetime.now(),
-                )
-                if not latest:
-                    self.bot.reply_to(message, "Do woa nu kan Leistungstag.")
-                    return
-                self.start_rating(message, message.chat.id, latest[0])
-        except Exception as error:
-            self.helper.report_error(message, error)
-
-    def rate_location(self, message):
-        try:
-            # the text can be anything, the keyboard is only a suggestion
-            if message.text.strip() not in self.helper.rating_choices():
-                self.bot.send_message(
-                    message.chat.id,
-                    "Des is ka Bewertung. Nimm ans von de Knöpf do.",
-                    reply_markup=self.helper.rating_keyboard(),
-                )
-                return
-            rating = self.helper.get_rating(message.text)
-            # the one that was asked about, see `start_rating`
-            leistungstag = self.context_of(message).rating
-            if self.is_a_stranger(message.from_user, message.chat.id):
-                self.bot.delete_state(message.from_user.id)
-                return
-            self.helper.db.rememberMember(
-                message.from_user.id,
-                message.from_user.full_name,
-            )
-            try:
-                self.helper.db.rateLocationKey(
-                    leistungstag["location"],
-                    message.from_user.id,
-                    rating,
-                )
-            except sqlite3.IntegrityError:
-                self.bot.send_message(
-                    message.chat.id,
-                    "WAHLBETRUG!! Du host schomoi obgstimmt.",
-                )
-            else:
-                self.bot.send_message(
-                    message.chat.id,
-                    "Danke, dei Bewertung is gspeichert!",
-                    reply_markup=telebot.types.ReplyKeyboardRemove(),
-                )
-            self.bot.delete_state(message.from_user.id)
-        except Exception as error:
-            self.helper.report_error(message, error)
-
     def show_locations(self, message):
         try:
             markup = self.helper.virgine_location_button()
@@ -188,6 +124,38 @@ class LocationHandlers:
             "Des is nur für Leit ausm Leistungschat.",
         )
         return True
+
+    def answered(self, message):
+        """! The message somebody replied to, if they meant to
+
+        In a forum everything is a reply to the message that opened the
+        topic.
+        """
+        original = message.reply_to_message
+        if original is None or original.forum_topic_created:
+            return None
+        return original
+
+    def not_for_here(self, message, user) -> bool:
+        """! Whether something of the group would leave it, and says so
+
+        It may be looked at in the leistungschat, in the admin group, and by
+        its people in private.
+
+        @param message Where `user` asked for it
+        """
+        if str(message.chat.id) in (
+            str(lc.config["leistungschat_id"]),
+            str(lc.config["leistungsadmin_id"]),
+        ):
+            return False
+        if message.chat.type != "private":
+            self.bot.reply_to(
+                message,
+                "Des geht nur im Leistungschat, oda privat.",
+            )
+            return True
+        return self.is_a_stranger(user, message.chat.id)
 
     def press_upvote(self, call, key) -> bool:
         db = self.helper.db

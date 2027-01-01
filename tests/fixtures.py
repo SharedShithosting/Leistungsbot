@@ -19,7 +19,7 @@ the in-memory state storage and are what the multi step commands are built on.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date as day
 from pathlib import Path
 from unittest.mock import DEFAULT
 from unittest.mock import MagicMock
@@ -43,11 +43,14 @@ _API_METHODS = {
     "send_venue",
     "send_animation",
     "send_document",
+    "send_photo",
+    "send_media_group",
     "pin_chat_message",
     "unpin_chat_message",
     "delete_message",
     "forward_message",
     "answer_callback_query",
+    "answer_inline_query",
     "edit_message_text",
     "edit_message_reply_markup",
     "get_chat_member",
@@ -126,7 +129,7 @@ def make_leistungstag(
     return {
         "key": key,
         "location": location,
-        "date": date or datetime(2026, 8, 4, 19, 0),
+        "date": date or day(2026, 8, 4),
         "poll_id": poll_id,
         "venue_id": venue_id,
         "closed": closed,

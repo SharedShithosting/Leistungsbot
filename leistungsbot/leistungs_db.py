@@ -36,6 +36,8 @@ from leistungsbot.db_locations import VISITED
 from leistungsbot.db_locations import LocationTables
 from leistungsbot.db_members import CAME
 from leistungsbot.db_members import MemberTables
+from leistungsbot.db_memories import MemoryTables
+from leistungsbot.db_payments import PaymentTables
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
 
@@ -81,7 +83,13 @@ class Change(Enum):
     REMOVED = auto()
 
 
-class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
+class LeistungsDB(
+    MemberTables,
+    ApplicationTables,
+    LocationTables,
+    MemoryTables,
+    PaymentTables,
+):
     def __init__(self, file: Path | None = None):
         """! @param file Another database than the configured one. It has to
         exist: a copy that was deleted must not come back empty.
@@ -418,7 +426,10 @@ class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
             "VALUES (?, ?, ?);",
             (location_key, self.getUserKey(user_id), rating),
         )
-        # the rating is part of what a listener says about a leistungstag
+        self.announce_rating(location_key)
+
+    def announce_rating(self, location_key: int) -> None:
+        """! The rating is part of what a listener says about a leistungstag"""
         cursor = self.cursor(dictionary=True)
         cursor.execute(
             'SELECT * FROM "leistungstag" WHERE "location" = ?;',
@@ -426,6 +437,61 @@ class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
         )
         for leistungstag in self.convert(cursor.fetchall()) or []:
             self.announce(Change.UPDATED, leistungstag)
+
+    def rateByCriteria(
+        self,
+        location_key: int,
+        user_id: int,
+        ratings: dict[str, int],
+    ) -> None:
+        """! Rates a location by several criteria, and overall by their mean
+
+        Raises `sqlite3.IntegrityError` for somebody who has rated it.
+        """
+        cursor = self.cursor()
+        member = self.getUserKey(user_id)
+        with self.mydb:
+            cursor.execute("BEGIN IMMEDIATE;")
+            cursor.execute(
+                'INSERT INTO "location_rating" '
+                '("location", "member", "rating") VALUES (?, ?, ?);',
+                (
+                    location_key,
+                    member,
+                    sum(ratings.values()) / len(ratings),
+                ),
+            )
+            cursor.executemany(
+                'INSERT INTO "criterion_rating" '
+                '("location", "member", "criterion", "rating") '
+                "VALUES (?, ?, ?, ?);",
+                [
+                    (location_key, member, criterion, rating)
+                    for criterion, rating in ratings.items()
+                ],
+            )
+        self.announce_rating(location_key)
+
+    def hasRated(self, location_key: int, user_id: int) -> bool:
+        row = self.cursor().execute(
+            'SELECT 1 FROM "location_rating" '
+            'WHERE "location" = ? AND "member" = ?;',
+            (location_key, self.getUserKey(user_id)),
+        )
+        return row.fetchone() is not None
+
+    def getCriteriaRatings(
+        self,
+        location_key: int,
+    ) -> dict[str, tuple[float, int]]:
+        """! The average of each criterion, and how many people rated it"""
+        rows = self.cursor().execute(
+            'SELECT "criterion", AVG("rating"), COUNT(*) '
+            'FROM "criterion_rating" WHERE "location" = ? '
+            'GROUP BY "criterion";',
+            (location_key,),
+        )
+        return {name: (average, count) for name, average, count in rows}
 
     def getLocationRating(self, location_key: int) -> tuple[float, int]:
         """! The average rating of a location and how many people gave one
@@ -556,6 +622,16 @@ class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
                 (key,),
             )
             cursor.execute(
+                'DELETE FROM "leistungstag_photos" WHERE "leistungstag" = ?;',
+                (key,),
+            )
+            # these were said anyway
+            cursor.execute(
+                'UPDATE "quotes" SET "leistungstag" = NULL '
+                'WHERE "leistungstag" = ?;',
+                (key,),
+            )
+            cursor.execute(
                 'DELETE FROM "leistungstag" WHERE "key" = ?;',
                 (key,),
             )
@@ -627,6 +703,22 @@ class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
             'SELECT * FROM "leistungstag" ORDER BY "date" DESC LIMIT 1;',
         )
         return self.convert(cursor.fetchone(), True)
+
+    def getLeistungstagNumber(self, leistungstag: dict) -> int:
+        """! The how manieth of its type it is"""
+        return (
+            self.cursor()
+            .execute(
+                'SELECT COUNT(*) FROM "leistungstag" WHERE "type" = ? '
+                'AND ("date", "key") <= (?, ?);',
+                (
+                    leistungstag["type"],
+                    leistungstag["date"],
+                    leistungstag["key"],
+                ),
+            )
+            .fetchone()[0]
+        )
 
     def getLeistungstagByNumber(self, number: int) -> dict | None:
         cursor = self.cursor(dictionary=True)

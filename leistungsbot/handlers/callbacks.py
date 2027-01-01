@@ -49,6 +49,7 @@ ADMIN_CALLBACKS = frozenset(
         "suggest_more",
         "winner",
         "apply",
+        "foto",
     },
 )
 
@@ -63,11 +64,19 @@ METHODS = {
     "role": "press_role",
     "role_to": "press_role_to",
     "rate": "press_rate",
+    "stars": "press_stars",
+    "rated": "press_rated",
     "upvote": "press_upvote",
     "suggest": "press_suggest",
     "suggest_more": "press_suggest_more",
     "winner": "press_winner",
     "apply": "press_apply",
+    "foto": "press_foto",
+    "album": "press_album",
+    "quotes": "press_quotes",
+    "unquote": "press_unquote",
+    "paid": "press_paid",
+    "unpaid": "press_unpaid",
 }
 
 #: What the admin log calls a published leistungstag: the command behind it

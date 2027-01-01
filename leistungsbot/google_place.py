@@ -70,6 +70,26 @@ class Places:
         self.radius = 2000
         self.language = "de"
 
+    def staticMap(self, points: list[tuple[float, float]]) -> bytes:
+        """! A map with a marker on each of them, as a png
+
+        Needs the Maps Static API, which is switched on separately.
+        """
+        markers = "|".join(f"{lat:.5f},{lng:.5f}" for lat, lng in points)
+        image = b"".join(
+            self.gmaps.static_map(
+                size=(640, 480),
+                scale=2,
+                format="png",
+                language=self.language,
+                markers=f"size:mid|color:0x257de0|{markers}",
+            ),
+        )
+        # the client does not look at the status, a refusal is just its text
+        if not image.startswith(b"\x89PNG"):
+            raise RuntimeError(f"no map from google: {image[:200]!r}")
+        return image
+
     def getPlaceInfo(self, place_id):
         return self.gmaps.place(
             place_id,

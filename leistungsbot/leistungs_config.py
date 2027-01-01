@@ -28,6 +28,16 @@ template = {
     "usernames": confuse.StrSeq(),
     # how many seats to reserve on top of the yes votes
     "reservation_margin": confuse.Optional(int, default=0),
+    # euros per year, without it there are no membership fees
+    "membership_fee": confuse.Optional([str, float], default=None),
+    # whether members who owe it hear about it in private once a month
+    "fee_reminder": confuse.Optional(bool, default=False),
+    # without it, leistungsbot.kriterien.DEFAULT
+    "rating_criteria": confuse.Optional(confuse.StrSeq(split=False)),
+    # the hour at which the evening before is over, for photos and quotes
+    "evening_ends": confuse.Optional(int, default=12),
+    # day and month, like "05.01.", without it there is only /slideshow
+    "slideshow_day": confuse.Optional(str),
     # Absent means no calendar is kept, which is what every deployment did
     # before there was one. See leistungsbot.leistungs_calendar.
     "calendar": confuse.Optional(

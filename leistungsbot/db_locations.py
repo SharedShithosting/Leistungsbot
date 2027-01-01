@@ -164,6 +164,19 @@ class LocationTables:
         nomination["options"] = self.convert(cursor.fetchall()) or []
         return nomination
 
+    def getNominationWinners(self, year: int) -> list[str]:
+        """! What was voted the best of a year, several when it was a tie"""
+        rows = self.cursor().execute(
+            'SELECT "l"."name", "o"."votes" FROM "nomination_options" "o" '
+            'JOIN "locations" "l" ON "l"."key" = "o"."location" '
+            'WHERE "o"."nomination" = (SELECT MAX("key") FROM "nominations" '
+            'WHERE "year" = ? AND "closed" = 1) AND "o"."votes" > 0 '
+            'ORDER BY "o"."votes" DESC, "o"."position";',
+            (year,),
+        )
+        options = rows.fetchall()
+        return [name for name, votes in options if votes == options[0][1]]
+
     def closeNomination(self, key: int, votes: list[int]) -> None:
         """! @param votes One number per option, in the order of the poll"""
         cursor = self.cursor()

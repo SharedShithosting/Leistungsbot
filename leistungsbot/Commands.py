@@ -114,6 +114,11 @@ LEADERBOARD = Command(
     "leaderboard",
     "Show who is ahead, optionally for one year",
 )
+SLIDESHOW = Command(
+    "slideshow",
+    "Make the slideshow about a year, by default the last one",
+    Access.ADMIN,
+)
 NOSHOW = Command(
     "noshow",
     "Mark who said yes but did not show up",
@@ -129,6 +134,12 @@ SWITCHEROO = Command(
     "Move a leistungstag to another location",
     Access.ADMIN,
 )
+
+# --- what is left of an evening ----------------------------------------
+ZITAT = Command("zitat", "Save a quote as a reply to it, or show a random one")
+ALBUM = Command("album", "Show the photos of one leistungstag")
+VERGISS = Command("vergiss", "Take the photo you reply to out of the album")
+ZITATE = Command("zitate", "Show the quotes of one leistungstag")
 
 # --- the verein --------------------------------------------------------
 VORSTAND = Command("vorstand", "Show the Vorstand and the Rechnungsprüfer")
@@ -148,6 +159,13 @@ ANTRAEGE = Command(
     "Post the open membership applications again",
     Access.ADMIN,
 )
+BEZAHLT = Command(
+    "bezahlt",
+    "Record that somebody paid the membership fee",
+    Access.ADMIN,
+)
+KASSA = Command("kassa", "Show who has paid the membership fee", Access.ADMIN)
+MEINBEITRAG = Command("meinbeitrag", "Show what you owe the Kassier")
 ADMINLOG = Command("adminlog", "Show who did what", Access.ADMIN)
 TESTMODUS = Command(
     "testmodus",
@@ -206,14 +224,22 @@ ALL: tuple[Command, ...] = (
     SUCHE,
     STATISTIK,
     LEADERBOARD,
+    SLIDESHOW,
     SENDREMINDER,
     SWITCHEROO,
     NOSHOW,
+    ZITAT,
+    ZITATE,
+    ALBUM,
+    VERGISS,
     VORSTAND,
     SET_VORSTAND,
     MITGLIEDER,
     MITGLIED,
     ANTRAEGE,
+    MEINBEITRAG,
+    BEZAHLT,
+    KASSA,
     ADD_LOCATION,
     REMOVE_LOCATION,
     SHOW_LOCATIONS,

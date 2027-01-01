@@ -133,7 +133,9 @@ class TestBot(telebot.TeleBot):
             self.note(chat_id, text)
         message = getattr(self.real, method)(self.tester, *args, **kwargs)
         if elsewhere:
-            self.redirected.add((str(chat_id), message.message_id))
+            # an album is several
+            for one in message if isinstance(message, list) else [message]:
+                self.redirected.add((str(chat_id), one.message_id))
         if method == "send_poll":
             self.polls.add(message.poll.id)
         return message
@@ -175,6 +177,12 @@ class TestBot(telebot.TeleBot):
             kwargs["visible_file_name"] = f"TEST-{kwargs['visible_file_name']}"
             kwargs["caption"] = "🧪 Nur a Test, ned zum Wiederherstöhn!"
         return self.deliver("send_document", chat_id, document, **kwargs)
+
+    def send_photo(self, chat_id, photo, **kwargs):
+        return self.deliver("send_photo", chat_id, photo, **kwargs)
+
+    def send_media_group(self, chat_id, media, **kwargs):
+        return self.deliver("send_media_group", chat_id, media, **kwargs)
 
     def forward_message(self, chat_id, from_chat_id, message_id, **kwargs):
         if not self.is_here(from_chat_id, message_id):
@@ -288,6 +296,19 @@ class TestBot(telebot.TeleBot):
 
     def get_chat_administrators(self, chat_id):
         return self.real.get_chat_administrators(chat_id)
+
+    def get_file(self, file_id):
+        return self.real.get_file(file_id)
+
+    def download_file(self, file_path):
+        return self.real.download_file(file_path)
+
+    def answer_inline_query(self, inline_query_id, results, **kwargs):
+        return self.real.answer_inline_query(
+            inline_query_id,
+            results,
+            **kwargs,
+        )
 
     def answer_callback_query(self, callback_query_id, text=None, **kwargs):
         return self.real.answer_callback_query(

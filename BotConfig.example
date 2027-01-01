@@ -11,6 +11,28 @@ usernames:
   - 'MyCoolName'  # YOUR USERNAME THIS IS MANDTORY
 backupchat_id: "your-backup-channel-id"
 
+# Optional. What a location is rated by, these are the defaults. A renamed
+# criterion starts without ratings.
+# rating_criteria:
+#   - "🍺 Bier"
+#   - "🍽 Essen"
+#   - "🧾 Service"
+#   - "💶 Preis/Leistung"
+#   - "🛋 Ambiente"
+
+# Optional. Photos and quotes of the day after count for the leistungstag until
+# this hour.
+# evening_ends: 12
+
+# Optional. The day of the year on which the slideshow about the last year goes
+# to the leistungschat. In december it is about the current one.
+# slideshow_day: "05.01."
+
+# Optional. The membership fee in euros per year, for /bezahlt and /kassa, and
+# whether members who owe it are reminded in private once a month.
+# membership_fee: "20"
+# fee_reminder: true
+
 # Optional: keep a calendar in step with the leistungstage. Needs a google
 # service account whose json key is at `credentials`, and the calendar has
 # to be shared with that account's email address ("make changes to events").

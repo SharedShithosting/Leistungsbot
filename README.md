@@ -84,6 +84,60 @@ ratings and suggestions into points; the rules are in
 `leistungsbot/leistungs_punkte.py`.
 
 
+### Ratings
+
+A location is rated in a private chat, by several criteria in one message, and
+everybody can leave some out. The overall rating is the mean of them, and it
+is what the website, the calendar and the rankings go by. What is rated is the
+list `rating_criteria`. Ratings from before there were criteria count as
+overall ones.
+
+
+### Photos, quotes and looking back
+
+Every leistungstag has two official photos: the group and the cook's
+signature. The bot asks the admin group for them at nine in the evening and
+once more the day after. An admin sends them to the bot in private, or as an
+answer to that message, and the bot posts them in the leistungschat.
+
+Whatever people post in the leistungschat on the day, and until noon of the
+next one (`evening_ends`), is collected into an album that `/album 12` or the
+button in `/history` shows. `/vergiss` as a reply takes a photo out again. For
+this the bot has to see the messages of the group, which it does as an admin.
+Only what telegram needs to send a photo again is stored, not the photo.
+
+`/zitat` as a reply saves what somebody said, without one it shows a random
+quote, and `/zitate 12` shows those of one leistungstag.
+
+`/slideshow 2026` makes a pdf about a year, out of all of this and of the
+numbers of `/statistik`. With `slideshow_day` it also goes to the
+leistungschat once a year. The image has [Marp](https://marp.app/) and a
+browser for it. Without them, the slideshow is sent as Markdown.
+
+`/statistik` draws its map with the Maps Static API of google, if that is
+enabled for the key, and without streets otherwise.
+
+
+### Sharing a location
+
+`@<bot> <name>` in any chat finds a location and shares it as a card with a
+map, with the visits and the rating; without a name it offers the latest ones.
+Only people in the leistungschat get results. It has to be switched on once:
+send [@BotFather](https://telegram.me/BotFather) `/setinline`.
+
+
+### Membership fees
+
+`membership_fee` is the fee in euros per year. The Kassier, the deputy and the
+admins record with `/bezahlt` who has paid: as a reply to somebody, or from a
+list, in private or in the admin group. `/bezahlt Alma 10` is for a part of
+it, `/bezahlt 2025` for another year. `/kassa` shows who has paid, and
+everybody sees their own fee with `/meinbeitrag` in private. The name
+is the one telegram shows, the bot does not know usernames. With `fee_reminder: true`
+the bot writes to those who owe something on the first of every month but
+january, as far as they have ever written to it.
+
+
 ### Members
 
 Whoever votes or rates becomes a member. Rating, voting on the list
@@ -175,6 +229,9 @@ have to be set:
 | `usernames` | who may run the maintenance commands |
 | `sqlite.path` | the database file, `/data/leistungs_db.sqlite` in the image |
 | `reservation_margin` | optional, seats to reserve on top of the yes votes |
+| `membership_fee`, `fee_reminder` | optional, see [Membership fees](#membership-fees) |
+| `rating_criteria` | optional, see [Ratings](#ratings) |
+| `evening_ends`, `slideshow_day` | optional, see [above](#photos-quotes-and-looking-back) |
 | `backupchat_id` | optional, where `/backup` sends the database |
 | `calendar` | optional, see below |
 
@@ -183,6 +240,11 @@ nesting - `LEISTUNGSBOT_BOT_TOKEN`, `LEISTUNGSBOT_SQLITE__PATH`.
 `LEISTUNGSBOT_CONFIG_FILE` says which file to read; without it the config is
 looked for in the platform's usual place. A handful of the keys have command
 line flags as well, `python -m leistungsbot --help` lists them.
+
+
+Times are those of the machine, which in a container is UTC unless the
+environment variable `TZ` says otherwise. `docker-compose.yml` sets it to
+`Europe/Vienna`.
 
 
 ### When it hangs
