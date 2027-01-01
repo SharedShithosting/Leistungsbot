@@ -31,6 +31,8 @@ from enum import auto
 from pathlib import Path
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot.db_members import CAME
+from leistungsbot.db_members import MemberTables
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
 
@@ -51,6 +53,10 @@ SCHEMA = Path(__file__).parent / "schema.sql"
 ADDED_COLUMNS = (
     ("members", "name", "TEXT"),
     ("locations", "closed_down", "INTEGER NOT NULL DEFAULT 0"),
+    ("locations", "added_by", "INTEGER"),
+    ("locations", "added_at", "TIMESTAMP"),
+    ("leistungstag", "reserved", "INTEGER NOT NULL DEFAULT 0"),
+    ("participants", "attended", "INTEGER"),
     ("leistungstag", "telegram_poll_id", "TEXT"),
     ("participants", "coming", "INTEGER NOT NULL DEFAULT 1"),
 )
@@ -81,7 +87,7 @@ class Change(Enum):
     REMOVED = auto()
 
 
-class LeistungsDB:
+class LeistungsDB(MemberTables):
     def __init__(self):
         self.google = Places()
         self.connections = threading.local()
@@ -256,24 +262,6 @@ class LeistungsDB:
             (user_id,),
         )
         return self.convert(cursor.fetchone(), True)
-
-    def getUserScore(self, user_id: int):
-        cursor = self.cursor()
-        cursor.execute(
-            'SELECT "score" FROM "members" WHERE "user_id" = ?;',
-            (user_id,),
-        )
-        return self.convert(cursor.fetchone(), True)
-
-    def setUserScore(self, user_id: int, score: int):
-        cursor = self.cursor()
-        cursor.execute(
-            'UPDATE "members" SET "score" = ? WHERE "user_id" = ?;',
-            (score, user_id),
-        )
-
-    def increaseUserScore(self, user_id: int, value: int):
-        self.setUserScore(user_id, self.getUserScore(user_id) + value)
 
     def removeUser(self, user_id: int):
         cursor = self.cursor()
@@ -640,11 +628,10 @@ class LeistungsDB:
     # ────────────────────────────── participants ────────────────────────────
 
     def getParticipants(self, leistungstag_key: int):
-        """! The members who said they are coming"""
+        """! The members who said they are coming, or who did come"""
         cursor = self.cursor()
         cursor.execute(
-            'SELECT "member" FROM "participants" '
-            'WHERE "event" = ? AND "coming" = 1;',
+            'SELECT "member" FROM "participants" "p" ' f'WHERE "event" = ? AND {CAME};',
             (leistungstag_key,),
         )
         return self.convert(cursor.fetchall())
@@ -681,25 +668,16 @@ class LeistungsDB:
             ).fetchone()
             if event is None:
                 return False
-            cursor.execute(
-                'INSERT INTO "members" ("user_id", "name", "joined") '
-                'VALUES (?, ?, ?) ON CONFLICT ("user_id") '
-                'DO UPDATE SET "name" = excluded."name";',
-                (user_id, name, datetime.now()),
-            )
-            member = cursor.execute(
-                'SELECT "key" FROM "members" WHERE "user_id" = ?;',
-                (user_id,),
-            ).fetchone()
+            member = self.rememberMember(user_id, name)
             cursor.execute(
                 'DELETE FROM "participants" ' 'WHERE "event" = ? AND "member" = ?;',
-                (event[0], member[0]),
+                (event[0], member),
             )
             if coming is not None:
                 cursor.execute(
                     'INSERT INTO "participants" ("member", "event", "coming") '
                     "VALUES (?, ?, ?);",
-                    (member[0], event[0], int(coming)),
+                    (member, event[0], int(coming)),
                 )
         return True
 

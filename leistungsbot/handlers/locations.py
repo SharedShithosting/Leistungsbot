@@ -55,7 +55,14 @@ class LocationHandlers:
 
     def remove_location(self, message):
         try:
-            self.helper.remove_location(message.text)
+            if not self.helper.remove_location(message.text):
+                self.bot.reply_to(message, "De Location kenn i ned.")
+                return
+            self.helper.log_action(
+                message.from_user,
+                "remove_location",
+                location=message.text,
+            )
             self.bot.reply_to(message, "Hab de location murz destroyed!")
         except Exception as error:
             self.helper.report_error(message, error)
@@ -83,20 +90,7 @@ class LocationHandlers:
                     max_results=1,
                     before=datetime.now(),
                 )[0]
-                self.helper.send_location_info2(
-                    message.chat.id,
-                    leistungstag["location"],
-                )
-                self.helper.bot.send_message(
-                    message.chat.id,
-                    "Wiafü Monde wüst erm geben?",
-                    reply_markup=self.helper.rating_keyboard(),
-                )
-                self.bot.set_state(
-                    message.from_user.id,
-                    LeistungsState.rateLocation,
-                    message.chat.id,
-                )
+                self.start_rating(message, message.chat.id, leistungstag)
         except Exception as error:
             self.helper.report_error(message, error)
 
@@ -111,12 +105,12 @@ class LocationHandlers:
                 )
                 return
             rating = self.helper.get_rating(message.text)
-            leistungstag = self.helper.db.getLeistungsTags(
-                LeistungsTyp.NORMAL,
-                max_results=1,
-                before=datetime.now(),
-            )[0]
-            self.helper.db.addUser(message.from_user.id, message.chat.id)
+            # the one that was asked about, see `start_rating`
+            leistungstag = self.context_of(message).leistungstag
+            self.helper.db.rememberMember(
+                message.from_user.id,
+                message.from_user.full_name,
+            )
             try:
                 self.helper.db.rateLocationKey(
                     leistungstag["location"],

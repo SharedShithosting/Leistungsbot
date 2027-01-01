@@ -246,6 +246,13 @@ class PollLifecycleHandlers:
                 lt["location"],
                 info["key"],
             )
+            self.helper.log_action(
+                message.from_user,
+                "switcheroo",
+                lt["key"],
+                old=self.helper.db.getLocationName(lt["location"]),
+                new=info["name"],
+            )
 
             self.bot.send_message(
                 message.from_user.id,
@@ -260,7 +267,7 @@ class PollLifecycleHandlers:
         message,
         leistungstag_key,
         user_id: int | None = None,
-    ) -> None:
+    ) -> bool:
         """! Sends the reminder for `leistungstag_key`
 
         @param message Where to answer
@@ -270,6 +277,8 @@ class PollLifecycleHandlers:
         `user_id` has to be passed from a callback: the message the button
         sits on was sent by the bot, so checking its author asks whether the
         bot is an administrator. See #99.
+
+        @returns Whether a reminder went out
         """
         if user_id is None:
             user_id = message.from_user.id
@@ -278,15 +287,20 @@ class PollLifecycleHandlers:
                 message,
                 "Diese Funktion ist nicht für den Pöbel gedacht.",
             )
-            return
+            return False
 
         leistungstag = self.helper.db.getLeistungstag(leistungstag_key)
-        self.bot.send_message(
-            lc.config["leistungschat_id"],
+        if not self.helper.remind(
+            leistungstag,
             "Reminder. Morgen wird reserviert. Letzte Chance zum Abstimmen 🗳️",
-            reply_to_message_id=leistungstag["poll_id"],
-        )
+        ):
+            self.bot.send_message(
+                message.chat.id,
+                "Do hom scho olle obgstimmt, do brauchts kan Reminder.",
+            )
+            return False
         self.bot.send_message(message.chat.id, "Da Reminder is draußen!")
+        return True
 
     def process_closepoll(
         self,

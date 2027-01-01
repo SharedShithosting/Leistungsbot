@@ -55,6 +55,7 @@ class UserContext:
     """
 
     poller: PersistantLeistungsTagPoller | None = None
+    #: The one /switcheroo moves or a rating is about
     leistungstag: dict | None = None
     #: Scratch file ids this user has open, see `Helper.store_to_rand_file`.
     #: Only `load_from_rand_file` used to delete one, so a search nobody

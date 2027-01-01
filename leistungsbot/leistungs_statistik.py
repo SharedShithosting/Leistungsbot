@@ -18,6 +18,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from leistungsbot.db_members import CAME
+
 #: How long the rankings are
 TOP = 5
 
@@ -31,15 +33,18 @@ class RatedLocation:
 
 @dataclass(frozen=True)
 class Attendance:
-    """! Who said they would come, over the leistungstage with known votes"""
+    """! Who came, over the leistungstage with known votes
+
+    Going by the votes, except where an admin knows better (/noshow).
+    """
 
     #: leistungstage whose votes were recorded
     leistungstage: int
-    #: average number of people who said yes
+    #: average number of people who came
     average: float
-    #: the leistungstag most people said yes to, as (location, date, people)
+    #: the leistungstag most people came to, as (location, date, people)
     biggest: tuple[str, date, int] | None
-    #: who said yes most often, as (name, times)
+    #: who came most often, as (name, times)
     regulars: list[tuple[str, int]]
 
 
@@ -74,7 +79,7 @@ def collect(db, year: int = None, today: date = None) -> Statistik:
 
     def rows(sql: str) -> list[dict]:
         cursor = db.cursor(dictionary=True)
-        cursor.execute(sql.format(where=where), values)
+        cursor.execute(sql.format(where=where, came=CAME), values)
         return db.convert(cursor.fetchall()) or []
 
     by_type = rows(
@@ -121,7 +126,7 @@ def attendance(rows) -> Attendance:
         'COUNT("p"."key") AS "people" FROM "leistungstag" "lt" '
         'JOIN "locations" "l" ON "l"."key" = "lt"."location" '
         'LEFT JOIN "participants" "p" '
-        'ON "p"."event" = "lt"."key" AND "p"."coming" = 1 '
+        'ON "p"."event" = "lt"."key" AND {came} '
         'WHERE {where} AND "lt"."telegram_poll_id" IS NOT NULL '
         'GROUP BY "lt"."key" ORDER BY "people" DESC, "lt"."date" DESC;',
     )
@@ -131,7 +136,7 @@ def attendance(rows) -> Attendance:
         'JOIN "leistungstag" "lt" ON "lt"."key" = "p"."event" '
         'JOIN "members" "m" ON "m"."key" = "p"."member" '
         'WHERE {where} AND "lt"."telegram_poll_id" IS NOT NULL '
-        'AND "p"."coming" = 1 '
+        "AND {came} "
         f'GROUP BY "m"."key" ORDER BY "times" DESC, "name" LIMIT {TOP};',
     )
     people = sum(row["people"] for row in leistungstage)

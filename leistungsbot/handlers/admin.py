@@ -91,5 +91,6 @@ class AdminHandlers:
 
             self.bot.reply_to(message, "I grab da de Datenbank zaum ...")
             self.helper.send_backup(message.chat.id)
+            self.helper.log_action(message.from_user, "backup")
         except Exception as error:
             self.helper.report_error(message, error)

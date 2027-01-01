@@ -24,6 +24,7 @@ from leistungsbot import leistungs_config as lc
 from leistungsbot.BotHelper import Helper
 from leistungsbot.BotScheduler import Scheduler
 from leistungsbot.handlers.admin import AdminHandlers
+from leistungsbot.handlers.attendance import AttendanceHandlers
 from leistungsbot.handlers.callbacks import CallbackHandlers
 from leistungsbot.handlers.general import GeneralHandlers
 from leistungsbot.handlers.history import HistoryHandlers
@@ -31,6 +32,7 @@ from leistungsbot.handlers.lifecycle import PollLifecycleHandlers
 from leistungsbot.handlers.locations import LocationHandlers
 from leistungsbot.handlers.polls import PollHandlers
 from leistungsbot.handlers.statistik import StatistikHandlers
+from leistungsbot.handlers.verein import VereinHandlers
 from leistungsbot.handlers.votes import VoteHandlers
 from leistungsbot.states import LeistungsState
 from leistungsbot.states import UserContext
@@ -56,6 +58,8 @@ class LeistungsBot(
     HistoryHandlers,
     StatistikHandlers,
     VoteHandlers,
+    AttendanceHandlers,
+    VereinHandlers,
     AdminHandlers,
     CallbackHandlers,
 ):
@@ -92,6 +96,13 @@ class LeistungsBot(
         ),
         ("history", {"commands": Commands.HISTORY.names}),
         ("statistik", {"commands": Commands.STATISTIK.names}),
+        ("leaderboard", {"commands": Commands.LEADERBOARD.names}),
+        ("noshow", {"commands": Commands.NOSHOW.names}),
+        ("vorstand", {"commands": Commands.VORSTAND.names}),
+        ("set_vorstand", {"commands": Commands.SET_VORSTAND.names}),
+        ("members", {"commands": Commands.MITGLIEDER.names}),
+        ("add_member", {"commands": Commands.MITGLIED.names}),
+        ("admin_log", {"commands": Commands.ADMINLOG.names}),
         ("rate_location_handler", {"commands": Commands.RATE_LOCATION.names}),
         ("show_locations", {"commands": Commands.SHOW_LOCATIONS.names}),
         ("message_command", {"commands": Commands.MESSAGE.names}),

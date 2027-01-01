@@ -27,7 +27,10 @@ CREATE TABLE IF NOT EXISTS "locations" (
   "lng"             REAL    NOT NULL,
   "lat"             REAL    NOT NULL,
   -- out of business, according to google
-  "closed_down"     INTEGER NOT NULL DEFAULT 0
+  "closed_down"     INTEGER NOT NULL DEFAULT 0,
+  -- who put it on the list, a telegram user id, and when
+  "added_by"        INTEGER,
+  "added_at"        TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS "members" (
@@ -50,7 +53,9 @@ CREATE TABLE IF NOT EXISTS "leistungstag" (
   "venue_id" INTEGER NOT NULL,
   "type"     INTEGER NOT NULL,
   "closed"   INTEGER NOT NULL DEFAULT 0,
-  "telegram_poll_id" TEXT
+  "telegram_poll_id" TEXT,
+  -- whether somebody has called the place
+  "reserved" INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS "leistungstag_location"
@@ -73,13 +78,39 @@ CREATE TABLE IF NOT EXISTS "participants" (
   "key"    INTEGER PRIMARY KEY AUTOINCREMENT,
   "member" INTEGER NOT NULL REFERENCES "members" ("key"),
   "event"  INTEGER NOT NULL REFERENCES "leistungstag" ("key"),
-  "coming" INTEGER NOT NULL DEFAULT 1
+  "coming" INTEGER NOT NULL DEFAULT 1,
+  -- what an admin said afterwards, if one did: 0 for a no-show, 1 for
+  -- somebody who came without saying so
+  "attended" INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS "participants_member"
   ON "participants" ("member");
 CREATE INDEX IF NOT EXISTS "participants_event"
   ON "participants" ("event");
+
+-- "role" is a leistungsbot.verein.Role. Nobody is overwritten, so this also
+-- says who it used to be.
+CREATE TABLE IF NOT EXISTS "roles" (
+  "key"    INTEGER PRIMARY KEY AUTOINCREMENT,
+  "member" INTEGER NOT NULL REFERENCES "members" ("key"),
+  "role"   INTEGER NOT NULL,
+  "since"  DATE    NOT NULL,
+  "until"  DATE
+);
+
+-- No foreign keys, on purpose: an entry outlives what it is about.
+CREATE TABLE IF NOT EXISTS "admin_log" (
+  "key"          INTEGER   PRIMARY KEY AUTOINCREMENT,
+  "at"           TIMESTAMP NOT NULL,
+  -- NULL for the scheduler
+  "user_id"      INTEGER,
+  "name"         TEXT,
+  "action"       TEXT      NOT NULL,
+  "leistungstag" INTEGER,
+  -- json
+  "details"      TEXT      NOT NULL
+);
 
 -- `row_number() over (...)` needs SQLite 3.25, which every supported python
 -- ships. MariaDB's timestamp(date, time) becomes datetime() over the

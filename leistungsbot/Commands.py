@@ -94,6 +94,15 @@ SNEAKY_CLOSEPOLL = Command(
 PURGE = Command("purge", "Delete a poll", Access.ADMIN)
 HISTORY = Command("history", "Show past leistungstage")
 STATISTIK = Command("statistik", "Show statistics, optionally for one year")
+LEADERBOARD = Command(
+    "leaderboard",
+    "Show who is ahead, optionally for one year",
+)
+NOSHOW = Command(
+    "noshow",
+    "Mark who said yes but did not show up",
+    Access.ADMIN,
+)
 SENDREMINDER = Command(
     "sendreminder",
     "Remind the chat about a poll",
@@ -104,6 +113,21 @@ SWITCHEROO = Command(
     "Move a leistungstag to another location",
     Access.ADMIN,
 )
+
+# --- the verein --------------------------------------------------------
+VORSTAND = Command("vorstand", "Show the Vorstand and the Rechnungsprüfer")
+SET_VORSTAND = Command(
+    "set_vorstand",
+    "Change who is in the Vorstand",
+    Access.ADMIN,
+)
+MITGLIEDER = Command("mitglieder", "List and edit the members", Access.ADMIN)
+MITGLIED = Command(
+    "mitglied",
+    "Add the author of the message you reply to as a member",
+    Access.ADMIN,
+)
+ADMINLOG = Command("adminlog", "Show who did what", Access.ADMIN)
 
 # --- locations ---------------------------------------------------------
 ADD_LOCATION = Command("add_location", "Add a new location recommendation")
@@ -150,12 +174,19 @@ ALL: tuple[Command, ...] = (
     PURGE,
     HISTORY,
     STATISTIK,
+    LEADERBOARD,
     SENDREMINDER,
     SWITCHEROO,
+    NOSHOW,
+    VORSTAND,
+    SET_VORSTAND,
+    MITGLIEDER,
+    MITGLIED,
     ADD_LOCATION,
     REMOVE_LOCATION,
     SHOW_LOCATIONS,
     RATE_LOCATION,
+    ADMINLOG,
     BACKUP,
     BOTLOGS,
     SHOW_IDS,

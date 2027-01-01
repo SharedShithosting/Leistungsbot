@@ -37,8 +37,35 @@ ADMIN_CALLBACKS = frozenset(
         "closed",
         "poll_date",
         "open_hours_checked",
+        "reserved",
+        "noshow",
+        "noshow_more",
+        "noshow_done",
+        "member",
+        "role",
+        "role_to",
     },
 )
+
+#: Buttons with a method of their own, called with the callback and the value.
+#: It returns whether the keyboard stays.
+METHODS = {
+    "reserved": "press_reserved",
+    "noshow": "press_noshow",
+    "noshow_more": "press_noshow_more",
+    "noshow_done": "press_noshow_done",
+    "member": "press_member",
+    "role": "press_role",
+    "role_to": "press_role_to",
+    "rate": "press_rate",
+}
+
+#: What the admin log calls a published leistungstag: the command behind it
+PUBLISHED_BY = {
+    LeistungsTyp.NORMAL: "leistungspoll",
+    LeistungsTyp.KONKURENZ: "konkurrenzpoll",
+    LeistungsTyp.ZUSATZ: "zusatzpoll",
+}
 
 
 def names_a_scratch_file(cmd: str, val) -> bool:
@@ -62,6 +89,28 @@ def names_a_scratch_file(cmd: str, val) -> bool:
 
 class CallbackHandlers:
     """The single entry point for every inline button the bot sends."""
+
+    def log_button(self, call, action: str, key: int, **details) -> None:
+        """! Logs what a button did to the leistungstag `key`"""
+        leistungstag = self.helper.db.getLeistungstag(key)
+        self.helper.log_action(
+            call.from_user,
+            action,
+            key,
+            location=self.helper.db.getLocationName(leistungstag["location"]),
+            **details,
+        )
+
+    def press_message(self, call, key: int | None) -> None:
+        """! Sends what /message was given, as a reply to `key` or to nothing"""
+        original = call.message.reply_to_message
+        self.process_generic_leistungsmessage(original, key)
+        self.helper.log_action(
+            call.from_user,
+            "message",
+            key,
+            text=original.text.partition(" ")[2],
+        )
 
     def presser_has_permission(self, call) -> bool:
         """! Whether the person who pressed the button may go on
@@ -124,7 +173,10 @@ class CallbackHandlers:
             if not names_a_scratch_file(cmd, val):
                 self.bot.reply_to(call.message, "Den Knopf kenn i ned.")
                 return
-            if cmd == "search":
+            if cmd in METHODS:
+                if getattr(self, METHODS[cmd])(call, val):
+                    return
+            elif cmd == "search":
                 self.helper.approve_location(
                     call.message.chat.id,
                     val[0],
@@ -159,7 +211,13 @@ class CallbackHandlers:
                 # the button sits on was sent by the bot
                 self.process_cancel(call.message, call.from_user.id)
             elif cmd == "publish":
-                self.helper.publish_leistungstag(val)
+                location, typ, when = self.helper.publish_leistungstag(val)
+                self.helper.log_action(
+                    call.from_user,
+                    PUBLISHED_BY[typ],
+                    location=location,
+                    date=when.strftime(self.helper.dateformat),
+                )
                 # publish_leistungstag consumed the scratch file
                 self.forget_scratch(call, val)
                 self.bot.send_message(
@@ -195,7 +253,18 @@ class CallbackHandlers:
                     val,
                 )
             elif cmd == "purge":
-                if self.helper.purge_leistungstag(val):
+                # read now, there is nothing left to read afterwards
+                doomed = self.helper.db.getLeistungstag(val)
+                location = self.helper.db.getLocationName(doomed["location"])
+                deleted = self.helper.purge_leistungstag(val)
+                self.helper.log_action(
+                    call.from_user,
+                    "purge",
+                    val,
+                    location=location,
+                    date=doomed["date"].strftime(self.helper.dateformat),
+                )
+                if deleted:
                     self.bot.send_message(
                         call.message.chat.id,
                         "zack und weg ises",
@@ -215,11 +284,12 @@ class CallbackHandlers:
                     )
                     == LeistungsState.remindePoll.name
                 ):
-                    self.process_reminder(
+                    if self.process_reminder(
                         call.message,
                         val,
                         call.from_user.id,
-                    )
+                    ):
+                        self.log_button(call, "sendreminder", val)
                 elif (
                     self.bot.get_state(
                         call.from_user.id,
@@ -232,6 +302,7 @@ class CallbackHandlers:
                         val,
                         user_id=call.from_user.id,
                     )
+                    self.log_button(call, "closepoll", val)
                 elif (
                     self.bot.get_state(
                         call.from_user.id,
@@ -245,6 +316,7 @@ class CallbackHandlers:
                         True,
                         user_id=call.from_user.id,
                     )
+                    self.log_button(call, "sneaky_closepoll", val)
                 elif (
                     self.bot.get_state(
                         call.from_user.id,
@@ -252,10 +324,7 @@ class CallbackHandlers:
                     )
                     == LeistungsState.genericLeistungsmessage.name
                 ):
-                    self.process_generic_leistungsmessage(
-                        call.message.reply_to_message,
-                        val,
-                    )
+                    self.press_message(call, val)
                 else:
                     # The keyboard says which poll, the state said what to
                     # do with it - and since #17 a later command ends the
@@ -275,10 +344,7 @@ class CallbackHandlers:
                     ),
                 )
             elif cmd == "no":
-                self.process_generic_leistungsmessage(
-                    call.message.reply_to_message,
-                    val,
-                )
+                self.press_message(call, val)
             elif cmd == "poll_date":
                 if val:
                     if not self.context_of(call).poller:

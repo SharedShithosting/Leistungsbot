@@ -159,6 +159,8 @@ def db() -> MagicMock:
     db.getHistory.return_value = [make_leistungstag()]
     db.getOpenLeistungsTag.return_value = [make_leistungstag()]
     db.getLeistungstag.side_effect = lambda key: make_leistungstag(key=key)
+    db.getMissingVoters.return_value = None
+    db.getParticipants.return_value = None
     db.getLeistungsTags.return_value = [make_leistungstag()]
     db.getLeistungstageByDate.return_value = [make_leistungstag()]
     db.getLeistungstagByNumber.side_effect = lambda number: make_leistungstag(
@@ -296,3 +298,25 @@ def _config_is_loaded():
     assert lc.config is not None, "test configuration did not load"
     assert lc.config["leistungschat_id"] == support.LEISTUNGSCHAT_ID
     assert lc.config["chat_id"] == support.DEV_CHAT_ID
+
+
+@pytest.fixture
+def real_db(tmp_path, monkeypatch) -> LeistungsDB:
+    """A LeistungsDB on a real, empty file, with google replaced."""
+    monkeypatch.setitem(
+        lc.config,
+        "sqlite",
+        {"path": str(tmp_path / "test.sqlite")},
+    )
+    monkeypatch.setattr("leistungsbot.leistungs_db.Places", MagicMock())
+    real = LeistungsDB()
+    real.google.getPlaceInfo.return_value = dict(GOOGLE_PLACE_INFO)
+    return real
+
+
+@pytest.fixture
+def live(app, real_db):
+    """The bot on that database, for what is mostly about the data."""
+    app.helper.db = real_db
+    app.db = real_db
+    return app

@@ -26,6 +26,7 @@ import pytest
 import schedule as schedule_module
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot.BotHelper import Helper
 from leistungsbot.BotScheduler import Scheduler
 from tests import support
 
@@ -42,9 +43,12 @@ def scheduler(monkeypatch, db):
         lambda self: MagicMock(),
     )
 
+    bot = MagicMock(name="bot")
     helper = MagicMock(name="helper")
     helper.db = db
-    scheduler = Scheduler(MagicMock(name="bot"), helper)
+    helper.remind.side_effect = lambda *args: Helper.remind(helper, *args)
+    helper.bot = bot
+    scheduler = Scheduler(bot, helper)
     yield scheduler
     schedule_module.clear()
 
@@ -80,6 +84,8 @@ def test_the_expected_jobs_are_registered(scheduler):
         "close_previous",
         "send_backup",
         "check_locations_monthly",
+        "ask_for_no_shows",
+        "ask_for_ratings",
     }
 
 

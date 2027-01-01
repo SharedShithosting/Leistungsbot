@@ -82,13 +82,22 @@ def test_naming_a_location_removes_it(app, db):
     support.assert_said(app, "murz destroyed")
 
 
-def test_removing_an_unknown_location_is_reported(app, db):
+def test_a_failure_to_remove_is_reported(app, db):
     db.removeLocation.side_effect = RuntimeError("no such location")
+    support.send_command(app, "/remove_location")
+
+    support.send_command(app, LOCATION_A["name"])
+
+    support.assert_said(app, "Hi Devs")
+
+
+def test_removing_something_that_is_not_there_says_so(app, db):
     support.send_command(app, "/remove_location")
 
     support.send_command(app, "Nicht Existent")
 
-    support.assert_said(app, "Hi Devs")
+    db.removeLocation.assert_not_called()
+    support.assert_said(app, "kenn i ned")
 
 
 # --- /rate_location -----------------------------------------------------

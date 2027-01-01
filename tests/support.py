@@ -75,6 +75,7 @@ def make_callback(
     message_id: int = 1,
     reply_to_message: dict[str, Any] | None = None,
     carrier_from_bot: bool = True,
+    chat_type: str = "group",
 ) -> telebot.types.CallbackQuery:
     """Build a callback query carrying the bot's json ``{"🍻cmd": value}``.
 
@@ -94,6 +95,7 @@ def make_callback(
         "poll message",
         user_id=author,
         chat_id=chat_id,
+        chat_type=chat_type,
         message_id=message_id,
         reply_to_message=reply_to_message,
         username=BOT_USERNAME if carrier_from_bot else ADMIN_USERNAME,

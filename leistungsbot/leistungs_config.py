@@ -25,6 +25,8 @@ template = {
     "leistungsadmin_id": [int, str],
     "backupchat_id": confuse.Optional([int, str]),
     "usernames": confuse.StrSeq(),
+    # how many seats to reserve on top of the yes votes
+    "reservation_margin": confuse.Optional(int, default=0),
     # Absent means no calendar is kept, which is what every deployment did
     # before there was one. See leistungsbot.leistungs_calendar.
     "calendar": confuse.Optional(

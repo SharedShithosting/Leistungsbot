@@ -31,20 +31,27 @@ class StatistikHandlers:
         except Exception as error:
             self.helper.report_error(message, error)
 
-    def process_statistik(self, message) -> None:
+    def year_of(self, message, command: str) -> int | None | bool:
+        """! The year behind a command
+
+        @returns `None` without one, and `False` when it is not a year. The
+                 sender has been told so then.
+        """
         arguments = message.text.split()[1:]
-        year = None
-        if arguments:
-            if len(arguments) > 1 or not re.fullmatch(
-                "[0-9]{4}",
-                arguments[0],
-            ):
-                self.bot.reply_to(
-                    message,
-                    "Soi des a Joahr sei? Probiers mit /statistik 2026",
-                )
-                return
-            year = int(arguments[0])
+        if not arguments:
+            return None
+        if len(arguments) > 1 or not re.fullmatch("[0-9]{4}", arguments[0]):
+            self.bot.reply_to(
+                message,
+                f"Soi des a Joahr sei? Probiers mit {command} 2026",
+            )
+            return False
+        return int(arguments[0])
+
+    def process_statistik(self, message) -> None:
+        year = self.year_of(message, "/statistik")
+        if year is False:
+            return
 
         stats = leistungs_statistik.collect(self.helper.db, year)
         if not stats.total:

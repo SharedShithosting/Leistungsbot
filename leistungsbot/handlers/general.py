@@ -71,6 +71,12 @@ class GeneralHandlers:
         )
 
     def start(self, message):
+        try:
+            if self.rate_from_link(message):
+                return
+        except Exception as error:
+            self.helper.report_error(message, error)
+            return
         self.bot.reply_to(
             message,
             f"Heya {message.from_user.username}, I am there to help you in polls. But this cmd is bit old try /help.",

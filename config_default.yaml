@@ -11,6 +11,9 @@ usernames:
   - "your-username"
 backupchat_id: "your-backup-channel-id"
 
+# Optional. Seats to reserve on top of the yes votes.
+# reservation_margin: 1
+
 # Optional. Without this section no calendar is kept.
 # calendar:
 #   provider: "google"

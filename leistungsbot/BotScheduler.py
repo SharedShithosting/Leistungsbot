@@ -15,8 +15,10 @@ from datetime import timedelta
 
 import schedule
 import telebot
+from telebot.apihelper import ApiTelegramException
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot import mentions
 from leistungsbot.BotHelper import LeistungsTyp
 from leistungsbot.leistungs_db import LeistungsTagState
 
@@ -59,6 +61,9 @@ class Scheduler:
         self.schedule.every().day.at("19:00").do(self.close_previous)
         self.schedule.every().sunday.at("04:00").do(self.send_backup)
         self.schedule.every().day.at("05:00").do(self.check_locations_monthly)
+        self.schedule.every().day.at("10:00").do(self.ask_for_no_shows)
+        # late, so that the no-shows are known by then
+        self.schedule.every().day.at("17:00").do(self.ask_for_ratings)
         self.start()
 
     def run_continuously(self, interval=1):
@@ -99,16 +104,18 @@ class Scheduler:
         polls = self.db.getOpenLeistungsTag(type)
         for poll in polls:
             if (datetime.now() + timedelta(days=2)).date() == poll["date"]:
-                self.bot.send_message(
-                    lc.config["leistungschat_id"],
+                if self.helper.remind(
+                    poll,
                     "Reminder. Übermorgen ises so weit, daun is endlich wieder Leistungstag.",
-                    reply_to_message_id=poll["poll_id"],
-                )
+                ):
+                    self.helper.log_action(None, "sendreminder", poll["key"])
 
     @job
     def send_reservation(self, type: LeistungsTyp = None):
         polls = self.db.getClosedLeistungsTag(type)
         for poll in polls:
+            if poll.get("reserved"):
+                continue
             if (datetime.now() + timedelta(days=1)).date() == poll["date"]:
                 info = self.db.getLocationInfo(
                     self.db.getLocationName(poll["location"]),
@@ -120,8 +127,26 @@ class Scheduler:
                 )
                 self.bot.send_message(
                     lc.config["leistungsadmin_id"],
-                    f'Host eam e scho für moagn schiach reserviert ({info["phone"]})? {info["url"]}',
+                    self.reservation_text(poll, info),
+                    reply_markup=self.helper.buttons(
+                        [("✅ reserviert", {"🍻reserved": poll["key"]})],
+                    ),
                 )
+
+    def reservation_text(self, leistungstag: dict, info: dict) -> str:
+        """! The nag, with everything needed for the call (#121)
+
+        The phone number stays plain text: telegram makes it something to
+        tap on by itself, and does not accept `tel:` links.
+        """
+        phone = f" ({info['phone']})" if info["phone"] else ""
+        text = f"Host eam e scho für moagn schiach reserviert{phone}?"
+        people = self.db.getParticipants(leistungstag["key"])
+        # nobody at all rather means that the votes were not recorded
+        if people:
+            seats = len(people) + (lc.config.get("reservation_margin") or 0)
+            text += f" Tisch für {seats}."
+        return f"{text} {info['url']}"
 
     @job
     def close_previous(self, type: LeistungsTyp = None):
@@ -137,6 +162,12 @@ class Scheduler:
                 f"Schaut so aus ois ob do a alter Leistungstag nuned geclosed worden is...I schlias {location} fia eich.",
             )
             self.db.closeLeistungstag(prev["key"])
+            self.helper.log_action(
+                None,
+                "closepoll",
+                prev["key"],
+                location=location,
+            )
             self.bot.stop_poll(
                 lc.config["leistungschat_id"],
                 prev["poll_id"],
@@ -154,6 +185,68 @@ class Scheduler:
             logging.debug("no backupchat_id configured, skipping the backup")
             return
         self.helper.send_backup(chat_id)
+        self.helper.log_action(None, "backup")
+
+    def yesterdays(self) -> list[dict]:
+        """! The leistungstage whose votes are known, from yesterday"""
+        yesterday = (datetime.now() - timedelta(days=1)).date()
+        return [
+            leistungstag
+            for leistungstag in self.db.getLeistungstageByDate(yesterday) or []
+            if leistungstag["telegram_poll_id"]
+        ]
+
+    @job
+    def ask_for_no_shows(self) -> None:
+        """! Lets the admins correct who was there (#122)"""
+        for leistungstag in self.yesterdays():
+            if self.db.getParticipants(leistungstag["key"]):
+                self.helper.ask_who_came(
+                    lc.config["leistungsadmin_id"],
+                    leistungstag,
+                )
+
+    @job
+    def ask_for_ratings(self) -> None:
+        """! Asks everybody who was there what the location was worth (#73)
+
+        In private, which telegram only allows with people who have written
+        to the bot before. The others get one message in the group, with a
+        link that opens that chat and starts the rating.
+        """
+        for leistungstag in self.yesterdays():
+            name = self.db.getLocationName(leistungstag["location"])
+            unreachable = []
+            for member in self.db.getUnrated(leistungstag):
+                try:
+                    self.bot.send_message(
+                        member["user_id"],
+                        f"Wia woas gestern in {name}?",
+                        reply_markup=self.helper.buttons(
+                            [("🌕 Bewerten", {"🍻rate": leistungstag["key"]})],
+                        ),
+                    )
+                except ApiTelegramException:
+                    unreachable.append(member)
+            if unreachable:
+                self.ask_in_the_group(leistungstag, unreachable)
+
+    def ask_in_the_group(self, leistungstag: dict, members: list) -> None:
+        markup = telebot.types.InlineKeyboardMarkup()
+        markup.add(
+            telebot.types.InlineKeyboardButton(
+                "🌕 Bewerten",
+                url=f"https://t.me/{self.bot.get_me().username}"
+                f"?start=rate_{leistungstag['key']}",
+            ),
+        )
+        self.bot.send_message(
+            lc.config["leistungschat_id"],
+            f"Wia woas gestern? {mentions.mentions(members)}, "
+            "gebts da Location a boa Monde!",
+            reply_markup=markup,
+            parse_mode=mentions.PARSE_MODE,
+        )
 
     @job
     def check_locations_monthly(self) -> None:

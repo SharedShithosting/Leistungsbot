@@ -74,11 +74,13 @@ def test_a_new_file_gets_the_whole_schema(db):
     tables, views = db.getTables()
 
     assert tables == [
+        "admin_log",
         "leistungstag",
         "location_rating",
         "locations",
         "members",
         "participants",
+        "roles",
     ]
     assert views == [
         "events",
@@ -194,7 +196,6 @@ def test_a_user_round_trips(db):
     db.addUser(42, 100)
 
     assert db.getUserKey(42) == 1
-    assert db.getUserScore(42) == 0
 
 
 def test_adding_a_user_twice_updates_instead_of_failing(db):
@@ -203,15 +204,6 @@ def test_adding_a_user_twice_updates_instead_of_failing(db):
     db.addUser(42, 101)
 
     assert len(db.getUsers()) == 1
-
-
-def test_a_score_can_be_set(db):
-    db.addUser(42)
-
-    db.setUserScore(42, 7)
-    db.increaseUserScore(42, 3)
-
-    assert db.getUserScore(42) == 10
 
 
 # ────────────────────────────────── ratings ─────────────────────────────────
