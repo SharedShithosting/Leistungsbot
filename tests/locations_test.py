@@ -258,3 +258,4 @@ def test_a_visited_location_stays(live, db):
     support.assert_no_dev_error(live)
     support.assert_said(live, "De kaun i ned löschen")
     assert live.db.getLocationKey("Bar A")
+    assert support.state_of(live) is None

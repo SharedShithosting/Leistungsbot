@@ -232,18 +232,24 @@ class PollHandlers:
             min_date=date.today(),
         ).process(call.data)
         if not result and key:
-            self.helper.bot.edit_message_text(
-                f"Select {LSTEP[step]}",
-                call.message.chat.id,
-                call.message.message_id,
-                reply_markup=key,
-            )
+            with self.helper.unchanged_is_fine():
+                self.bot.edit_message_text(
+                    f"Select {LSTEP[step]}",
+                    call.message.chat.id,
+                    call.message.message_id,
+                    reply_markup=key,
+                )
         elif result:
-            self.helper.bot.edit_message_text(
-                f"You selected {result}",
-                call.message.chat.id,
-                call.message.message_id,
-            )
+            first_tap = False
+            with self.helper.unchanged_is_fine():
+                self.bot.edit_message_text(
+                    f"You selected {result}",
+                    call.message.chat.id,
+                    call.message.message_id,
+                )
+                first_tap = True
+            if not first_tap:
+                return
             poller = self.poller_of(call)
             if not poller:
                 return
@@ -324,7 +330,9 @@ class PollHandlers:
 
     def process_check_open_hours(self, callback, open_hours_correct):
         if not open_hours_correct:
-            self.process_cancel(callback.message, callback.from_user.id)
+            # Not `process_cancel`: this poll has left nothing behind yet,
+            # and that would take the presser's other previews with it.
+            self.bot.send_message(callback.message.chat.id, "Halt Stop.")
             return
         poller = self.poller_of(callback)
         if poller:

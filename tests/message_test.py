@@ -113,3 +113,13 @@ def test_line_breaks_survive(app):
     support.assert_no_dev_error(app)
     sent = app.bot.send_message.call_args.args[1]
     assert sent == "Erste Zeile\n\nZweite Zeile"
+
+
+def test_the_log_has_all_of_a_message_on_a_new_line(app, db):
+    original = ask(app, "/message\nServas\nLeit alle")
+
+    support.press(app, {"🍻no": None}, reply_to_message=original)
+
+    support.assert_no_dev_error(app)
+    assert app.bot.send_message.call_args.args[1] == "Servas\nLeit alle"
+    assert db.logAction.call_args.args[-1] == {"text": "Servas\nLeit alle"}

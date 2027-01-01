@@ -65,6 +65,7 @@ class LocationHandlers:
             except sqlite3.IntegrityError:
                 # the keyboard only offers unvisited ones, but any name can
                 # be typed, and a purged leistungstag leaves its ratings
+                self.bot.delete_state(message.from_user.id, message.chat.id)
                 self.bot.reply_to(
                     message,
                     "De kaun i ned löschen, do hängen nu Leistungstage, "

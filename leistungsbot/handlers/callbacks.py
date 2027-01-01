@@ -136,7 +136,7 @@ class CallbackHandlers:
             call.from_user,
             "message",
             key,
-            text=original.text.partition(" ")[2],
+            text=original.text.strip().split(maxsplit=1)[1],
         )
 
     def presser_has_permission(self, call) -> bool:
