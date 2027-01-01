@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS "members" (
   "name"    TEXT
 );
 
+-- `poll_id` is the id of the *message* the poll sits in, `telegram_poll_id`
+-- the id of the poll itself. A vote only carries the latter.
 CREATE TABLE IF NOT EXISTS "leistungstag" (
   "key"      INTEGER PRIMARY KEY AUTOINCREMENT,
   "location" INTEGER NOT NULL REFERENCES "locations" ("key"),
@@ -45,8 +47,6 @@ CREATE TABLE IF NOT EXISTS "leistungstag" (
   "venue_id" INTEGER NOT NULL,
   "type"     INTEGER NOT NULL,
   "closed"   INTEGER NOT NULL DEFAULT 0,
-  -- `poll_id` is the id of the *message* the poll sits in, this is the id
-  -- of the poll itself. A vote only carries the latter.
   "telegram_poll_id" TEXT
 );
 
