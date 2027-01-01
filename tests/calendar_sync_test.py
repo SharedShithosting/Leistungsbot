@@ -612,7 +612,8 @@ def test_the_slower_of_two_ratings_does_not_win(db, calendar, sync):
     first = threading.Thread(target=db.rateLocation, args=("Bar A", 42, 5))
     first.start()
     assert first_is_writing.wait(5)
-    db.listeners.insert(0, lambda *_: second_has_rated.set())
+    # a new list: the first thread is in the middle of walking the old one
+    db.listeners = [lambda *_: second_has_rated.set(), *db.listeners]
     db.rateLocation("Bar A", 43, 1)
     first.join()
 

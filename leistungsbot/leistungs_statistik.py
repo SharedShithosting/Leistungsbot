@@ -9,8 +9,8 @@
 Only the queries, nothing about telegram, so that whatever shows them next -
 the mini app (#110), the yearly slideshow (#112) - gets the same numbers.
 
-Leistungstage that are still to come are left out: their votes are not final
-and nobody has been there yet.
+Leistungstage that are still to come, today's included, are left out: their
+votes are not final and nobody has been there yet.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ def collect(db, year: int = None, today: date = None) -> Statistik:
                 A rating has no date, so the best locations of a year are the
                 ones visited in it, with every rating they ever got.
     """
-    where = '"lt"."date" <= ?'
+    where = '"lt"."date" < ?'
     values: tuple = (today or date.today(),)
     if year is not None:
         where += """ AND strftime('%Y', "lt"."date") = ?"""

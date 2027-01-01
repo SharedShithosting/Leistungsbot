@@ -56,7 +56,8 @@ Every answer to a leistungstag's poll is written to the database, the yes and
 the no, and a retracted one is taken out again. Telegram only reports a vote
 while it happens, so there is nothing to catch up on: polls published before
 the bot learned this stay without votes, including one that is still open
-during the upgrade.
+during the upgrade. A vote in the name of a channel or by an anonymous admin
+does not say who it was, so it is not counted.
 
 What is counted is who *said* they were coming. Names are only listed in the
 leistungschat itself, anybody asking from somewhere else gets the numbers.

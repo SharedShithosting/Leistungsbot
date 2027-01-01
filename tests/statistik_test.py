@@ -43,7 +43,7 @@ def real(tmp_path, monkeypatch) -> LeistungsDB:
 
 @pytest.fixture
 def filled(real) -> LeistungsDB:
-    """Four that happened, the oldest without votes, and one to come."""
+    """Four that happened, the oldest without votes, and today's."""
     for name in ("Bar A", "Bar B", "Bar C"):
         real.addLocation(f"place-{name}", name)
     for when, name, kind, poll in (
@@ -51,7 +51,7 @@ def filled(real) -> LeistungsDB:
         (date(2026, 7, 28), "Bar A", LeistungsTyp.NORMAL, "p1"),
         (date(2026, 8, 4), "Bar B", LeistungsTyp.ZUSATZ, "p2"),
         (date(2026, 8, 5), "Bar B", LeistungsTyp.NORMAL, "p3"),
-        (date(2026, 8, 11), "Bar C", LeistungsTyp.NORMAL, "p4"),
+        (TODAY, "Bar C", LeistungsTyp.NORMAL, "p4"),
     ):
         real.addLeistungsTag(when, name, 1, 2, int(kind), poll)
     for poll, user, name, coming in (
