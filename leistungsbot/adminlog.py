@@ -31,11 +31,12 @@ LOGGED = frozenset(
         "mitglied",
         "mitglieder",
         "set_vorstand",
+        "bezahlt",
     },
 )
 
 #: Admin commands that change nothing
-READ_ONLY = frozenset({"adminlog", "antraege"})
+READ_ONLY = frozenset({"adminlog", "antraege", "kassa"})
 
 #: The two actions without a command of their own: the button under the
 #: reservation message, and publishing what the nomination decided

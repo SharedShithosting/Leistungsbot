@@ -130,6 +130,10 @@ SWITCHEROO = Command(
     Access.ADMIN,
 )
 
+# --- what is left of an evening ----------------------------------------
+ZITAT = Command("zitat", "Save a quote as a reply to it, or show a random one")
+ZITATE = Command("zitate", "Show the quotes of one leistungstag")
+
 # --- the verein --------------------------------------------------------
 VORSTAND = Command("vorstand", "Show the Vorstand and the Rechnungsprüfer")
 SET_VORSTAND = Command(
@@ -148,6 +152,13 @@ ANTRAEGE = Command(
     "Post the open membership applications again",
     Access.ADMIN,
 )
+BEZAHLT = Command(
+    "bezahlt",
+    "Record that somebody paid the membership fee",
+    Access.ADMIN,
+)
+KASSA = Command("kassa", "Show who has paid the membership fee", Access.ADMIN)
+MEINBEITRAG = Command("meinbeitrag", "Show what you owe the Kassier")
 ADMINLOG = Command("adminlog", "Show who did what", Access.ADMIN)
 
 # --- locations ---------------------------------------------------------
@@ -204,11 +215,16 @@ ALL: tuple[Command, ...] = (
     SENDREMINDER,
     SWITCHEROO,
     NOSHOW,
+    ZITAT,
+    ZITATE,
     VORSTAND,
     SET_VORSTAND,
     MITGLIEDER,
     MITGLIED,
     ANTRAEGE,
+    MEINBEITRAG,
+    BEZAHLT,
+    KASSA,
     ADD_LOCATION,
     REMOVE_LOCATION,
     SHOW_LOCATIONS,

@@ -16,6 +16,7 @@ from datetime import timedelta
 import schedule
 import telebot
 
+from leistungsbot import beitrag
 from leistungsbot import leistungs_config as lc
 from leistungsbot import mentions
 from leistungsbot.BotHelper import LeistungsTyp
@@ -62,6 +63,7 @@ class Scheduler:
         self.schedule.every().sunday.at("04:00").do(self.send_backup)
         self.schedule.every().day.at("05:00").do(self.check_locations_monthly)
         self.schedule.every().day.at("10:00").do(self.ask_for_no_shows)
+        self.schedule.every().day.at("11:00").do(self.remind_of_fees)
         # late, so that the no-shows are known by then
         self.schedule.every().day.at("17:00").do(self.ask_for_ratings)
         self.start()
@@ -252,6 +254,41 @@ class Scheduler:
             reply_markup=markup,
             parse_mode=mentions.PARSE_MODE,
         )
+
+    @job
+    def remind_of_fees(self) -> None:
+        """! Tells everybody who owes their membership fee, in private
+
+        On the first of a month, and not at new year: nobody can be late
+        with a fee on the day it is due.
+        """
+        today = datetime.now()
+        fee = beitrag.fee()
+        if (
+            not lc.config.get("fee_reminder")
+            or fee is None
+            or today.day != 1
+            or today.month == 1
+        ):
+            return
+        paid = self.db.getPaid(today.year)
+        for member in self.db.getMembers():
+            missing = fee - paid.get(member["key"], 0)
+            if missing <= 0:
+                continue
+            try:
+                self.bot.send_message(
+                    member["user_id"],
+                    f"Da Kassier wort nu auf {beitrag.euros(missing)} "
+                    f"Mitgliedsbeitrag fia {today.year}.",
+                )
+            except Exception:
+                # usually somebody who never wrote to the bot
+                logging.info(
+                    "could not remind member %s of the fee",
+                    member["key"],
+                    exc_info=True,
+                )
 
     @job
     def check_locations_monthly(self) -> None:

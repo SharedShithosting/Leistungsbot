@@ -48,6 +48,7 @@ _API_METHODS = {
     "delete_message",
     "forward_message",
     "answer_callback_query",
+    "answer_inline_query",
     "edit_message_text",
     "edit_message_reply_markup",
     "get_chat_member",

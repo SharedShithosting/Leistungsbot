@@ -14,6 +14,11 @@ backupchat_id: "your-backup-channel-id"
 # Optional. Seats to reserve on top of the yes votes.
 # reservation_margin: 1
 
+# Optional. The membership fee in euros per year, for /bezahlt and /kassa, and
+# whether members who owe it are reminded in private once a month.
+# membership_fee: "20"
+# fee_reminder: true
+
 # Optional. Without this section no calendar is kept.
 # calendar:
 #   provider: "google"

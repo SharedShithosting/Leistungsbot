@@ -28,6 +28,10 @@ template = {
     "usernames": confuse.StrSeq(),
     # how many seats to reserve on top of the yes votes
     "reservation_margin": confuse.Optional(int, default=0),
+    # euros per year, without it there are no membership fees
+    "membership_fee": confuse.Optional([str, int, float], default=None),
+    # whether members who owe it hear about it in private once a month
+    "fee_reminder": confuse.Optional(bool, default=False),
     # Absent means no calendar is kept, which is what every deployment did
     # before there was one. See leistungsbot.leistungs_calendar.
     "calendar": confuse.Optional(

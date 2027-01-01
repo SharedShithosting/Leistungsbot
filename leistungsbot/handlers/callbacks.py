@@ -68,6 +68,9 @@ METHODS = {
     "suggest_more": "press_suggest_more",
     "winner": "press_winner",
     "apply": "press_apply",
+    "unquote": "press_unquote",
+    "paid": "press_paid",
+    "unpaid": "press_unpaid",
 }
 
 #: What the admin log calls a published leistungstag: the command behind it

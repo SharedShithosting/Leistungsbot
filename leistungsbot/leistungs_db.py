@@ -36,6 +36,8 @@ from leistungsbot.db_locations import VISITED
 from leistungsbot.db_locations import LocationTables
 from leistungsbot.db_members import CAME
 from leistungsbot.db_members import MemberTables
+from leistungsbot.db_memories import MemoryTables
+from leistungsbot.db_payments import PaymentTables
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
 
@@ -81,7 +83,13 @@ class Change(Enum):
     REMOVED = auto()
 
 
-class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
+class LeistungsDB(
+    MemberTables,
+    ApplicationTables,
+    LocationTables,
+    MemoryTables,
+    PaymentTables,
+):
     def __init__(self):
         self.google = Places()
         self.connections = threading.local()
@@ -545,6 +553,12 @@ class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
             # the votes refer to it, so they have to go first
             cursor.execute(
                 'DELETE FROM "participants" WHERE "event" = ?;',
+                (key,),
+            )
+            # these were said anyway
+            cursor.execute(
+                'UPDATE "quotes" SET "leistungstag" = NULL '
+                'WHERE "leistungstag" = ?;',
                 (key,),
             )
             cursor.execute(

@@ -29,7 +29,9 @@ from leistungsbot.handlers.beitritt import BeitrittHandlers
 from leistungsbot.handlers.callbacks import CallbackHandlers
 from leistungsbot.handlers.general import GeneralHandlers
 from leistungsbot.handlers.history import HistoryHandlers
+from leistungsbot.handlers.inline import InlineHandlers
 from leistungsbot.handlers.jahres import JahresHandlers
+from leistungsbot.handlers.kassa import KassaHandlers
 from leistungsbot.handlers.kontakt import KontaktHandlers
 from leistungsbot.handlers.lifecycle import PollLifecycleHandlers
 from leistungsbot.handlers.locations import LocationHandlers
@@ -37,6 +39,7 @@ from leistungsbot.handlers.polls import PollHandlers
 from leistungsbot.handlers.statistik import StatistikHandlers
 from leistungsbot.handlers.verein import VereinHandlers
 from leistungsbot.handlers.votes import VoteHandlers
+from leistungsbot.handlers.zitate import ZitatHandlers
 from leistungsbot.states import LeistungsState
 from leistungsbot.states import UserContext
 
@@ -79,6 +82,9 @@ class LeistungsBot(
     VereinHandlers,
     JahresHandlers,
     KontaktHandlers,
+    KassaHandlers,
+    ZitatHandlers,
+    InlineHandlers,
     BeitrittHandlers,
     AdminHandlers,
     CallbackHandlers,
@@ -121,6 +127,11 @@ class LeistungsBot(
         ("statistik", {"commands": Commands.STATISTIK.names}),
         ("leaderboard", {"commands": Commands.LEADERBOARD.names}),
         ("noshow", {"commands": Commands.NOSHOW.names}),
+        ("zitat", {"commands": Commands.ZITAT.names}),
+        ("zitate", {"commands": Commands.ZITATE.names}),
+        ("bezahlt", {"commands": Commands.BEZAHLT.names}),
+        ("kassa", {"commands": Commands.KASSA.names}),
+        ("meinbeitrag", {"commands": Commands.MEINBEITRAG.names}),
         ("vorstand", {"commands": Commands.VORSTAND.names}),
         ("set_vorstand", {"commands": Commands.SET_VORSTAND.names}),
         ("members", {"commands": Commands.MITGLIEDER.names}),
@@ -292,6 +303,7 @@ class LeistungsBot(
             func=None,
         )
 
+        bot.register_inline_handler(self.inline_query, func=lambda query: True)
         bot.register_chat_join_request_handler(self.join_request)
 
         # Not `register_poll_answer_handler`: that hands every vote to a pool

@@ -154,6 +154,35 @@ CREATE TABLE IF NOT EXISTS "application_votes" (
   PRIMARY KEY ("application", "user_id")
 );
 
+-- What somebody said in the leistungschat. The author is not a reference to
+-- `members`: being quoted does not make anybody one.
+CREATE TABLE IF NOT EXISTS "quotes" (
+  "key"          INTEGER   PRIMARY KEY AUTOINCREMENT,
+  -- NULL for the group itself and for channels
+  "user_id"      INTEGER,
+  "name"         TEXT      NOT NULL,
+  "text"         TEXT      NOT NULL,
+  "message_id"   INTEGER   NOT NULL UNIQUE,
+  "said"         TIMESTAMP NOT NULL,
+  -- a telegram user id
+  "saved_by"     INTEGER   NOT NULL,
+  "saved_at"     TIMESTAMP NOT NULL,
+  "leistungstag" INTEGER REFERENCES "leistungstag" ("key")
+);
+
+-- Membership fees. Several rows for somebody who pays in parts.
+CREATE TABLE IF NOT EXISTS "payments" (
+  "key"         INTEGER   PRIMARY KEY AUTOINCREMENT,
+  "member"      INTEGER   NOT NULL REFERENCES "members" ("key"),
+  -- the year it is for, not the one it was paid in
+  "period"      INTEGER   NOT NULL,
+  -- in cents
+  "amount"      INTEGER   NOT NULL,
+  "paid_at"     TIMESTAMP NOT NULL,
+  -- a telegram user id
+  "recorded_by" INTEGER   NOT NULL
+);
+
 -- No foreign keys, on purpose: an entry outlives what it is about.
 CREATE TABLE IF NOT EXISTS "admin_log" (
   "key"          INTEGER   PRIMARY KEY AUTOINCREMENT,
