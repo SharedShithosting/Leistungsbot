@@ -57,13 +57,14 @@ class GeneralHandlers:
 
     def help_command(self, message):
         try:
-            return self.bot.reply_to(
+            self.bot.reply_to(
                 message,
                 "Eiso i hüf da do ned...na guat, do host:\n\n"
                 + Commands.help_text(self.access_of(message)),
             )
         except Exception as error:
             self.helper.report_error(message, error)
+        self.refresh_private_menu(message)
 
     def alive(self, message):
         self.bot.reply_to(
@@ -76,6 +77,7 @@ class GeneralHandlers:
             message,
             f"Heya {message.from_user.username}, I am there to help you in polls. But this cmd is bit old try /help.",
         )
+        self.refresh_private_menu(message)
 
     def version(self, message):
         self.bot.reply_to(
@@ -147,36 +149,109 @@ class GeneralHandlers:
         what `/help` prints - a sender who talks their way past this still
         meets the handler's own check.
         """
-        if message.from_user.username in lc.config["usernames"]:
-            return Commands.Access.OWNER
         try:
-            if self.helper.sender_has_permission(message):
-                return Commands.Access.ADMIN
+            return self.resolve_access(message)
         except Exception:
             # not reachable from this chat, or telegram said no - the
             # public list is the safe answer, not an error
             logging.debug("could not resolve admin status", exc_info=True)
         return Commands.Access.PUBLIC
 
-    def publish_commands(self) -> None:
-        """! Hands the command list to telegram, for the in-app menu
+    def resolve_access(self, message) -> Commands.Access:
+        """! Like `access_of`, but raises when telegram cannot be asked"""
+        if message.from_user.username in lc.config["usernames"]:
+            return Commands.Access.OWNER
+        if self.helper.sender_has_permission(message):
+            return Commands.Access.ADMIN
+        return Commands.Access.PUBLIC
 
-        Only the public commands: the menu is the same for everybody, so
-        putting the admin ones in it would advertise commands most of the
-        chat cannot run. They keep working when typed.
+    def publish_commands(self) -> None:
+        """! Hands the command lists to telegram, for the in-app menu
+
+        Everybody gets the public commands. The admin ones go only where an
+        admin reads them: to the administrators of the leistungschat, to the
+        admin group, and to each administrator's private chat with the bot.
+        Telegram shows the most specific list that applies.
 
         Called from `main`, not from `__init__` - this is an api call, and a
         freshly constructed bot must stay usable without one.
         """
+        scopes = telebot.types
+        self.publish_menu(Commands.Access.PUBLIC)
+
+        leistungschat_id = lc.config["leistungschat_id"]
+        self.publish_menu(
+            Commands.Access.ADMIN,
+            scopes.BotCommandScopeChatAdministrators(leistungschat_id),
+        )
+
+        # A list for a whole chat is seen by every member. Somebody running
+        # both groups as one must not get the admin commands shown to all.
+        admin_group_id = lc.config["leistungsadmin_id"]
+        if str(admin_group_id) != str(leistungschat_id):
+            self.publish_menu(
+                Commands.Access.ADMIN,
+                scopes.BotCommandScopeChat(admin_group_id),
+            )
+
+        try:
+            admins = self.bot.get_chat_administrators(leistungschat_id)
+        except Exception:
+            logging.warning("could not list the admins", exc_info=True)
+            return
+        for admin in admins:
+            if admin.user.is_bot:
+                continue
+            owner = admin.user.username in lc.config["usernames"]
+            # Fails for an admin who never wrote to the bot, there is no
+            # chat yet. `refresh_private_menu` catches up once they do.
+            self.publish_menu(
+                Commands.Access.OWNER if owner else Commands.Access.ADMIN,
+                scopes.BotCommandScopeChat(admin.user.id),
+            )
+
+    def publish_menu(
+        self,
+        access: Commands.Access,
+        scope: telebot.types.BotCommandScope | None = None,
+    ) -> None:
+        """! Publishes what `access` may see to `scope`, or to everybody
+
+        Never raises: a bot that cannot publish its menu is still a working
+        bot, and one scope failing says nothing about the next.
+        """
         try:
             self.bot.set_my_commands(
-                Commands.as_telebot(
-                    Commands.visible_to(Commands.Access.PUBLIC),
-                ),
+                Commands.as_telebot(Commands.visible_to(access)),
+                scope=scope,
             )
         except Exception:
-            # a bot that cannot publish its menu is still a working bot
-            logging.warning("could not publish the commands", exc_info=True)
+            logging.warning(
+                "could not publish the %s commands to %s",
+                access.value,
+                scope.to_json() if scope else "everybody",
+                exc_info=True,
+            )
+
+    def refresh_private_menu(self, message) -> None:
+        """! Brings the sender's private menu in line with their access
+
+        `publish_commands` runs once at startup. This covers whoever opens a
+        chat with the bot, or is promoted or demoted, after that.
+        """
+        if message.chat.type != "private":
+            return
+        try:
+            access = self.resolve_access(message)
+            scope = telebot.types.BotCommandScopeChat(message.chat.id)
+            if access is Commands.Access.PUBLIC:
+                # back to the list everybody gets
+                self.bot.delete_my_commands(scope=scope)
+            else:
+                self.publish_menu(access, scope)
+        except Exception:
+            # not knowing is no reason to take the menu away
+            logging.warning("could not refresh the menu", exc_info=True)
 
     def process_cancel(self, message, user_id: int | None = None) -> None:
         """! Ends whatever the sender was in the middle of

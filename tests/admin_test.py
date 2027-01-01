@@ -101,6 +101,11 @@ def test_show_ids_is_refused_to_a_stranger(app, workdir):
     assert not app.bot.send_document.called
 
 
+def test_show_ids_answers_to_the_name_in_the_menu(app, workdir):
+    support.send_command(app, "/show_ids", username=STRANGER)
+    support.assert_said(app, "You Are Not Allowed To Use This Command")
+
+
 def test_show_ids_sends_the_group_list(app, workdir):
     """Used to be impossible: the file was opened with mode "r " - with a
     trailing space - which raises ValueError before touching the disk."""
