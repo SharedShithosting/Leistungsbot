@@ -40,6 +40,7 @@ from leistungsbot import vorschlag
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_db import LeistungsDB
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
+from leistungsbot.testbot import MAX_CALLBACK_DATA
 
 #: What a leistungstag's poll offers. A vote arrives as positions in this
 #: list, so `COMING` has to keep pointing at the yes.
@@ -81,17 +82,29 @@ class LeistungsTyp(IntEnum):
 
 
 class Helper:
-    def __init__(self, bot: telebot.TeleBot) -> None:
+    def __init__(
+        self,
+        bot: telebot.TeleBot,
+        copy: LeistungsDB | None = None,
+    ) -> None:
+        """! @param copy Work on this one and keep everything next to it,
+        for the testing mode
+        """
         self.bot = bot
-        self.db = LeistungsDB()
-        self.temp_dir = tempfile.gettempdir()
+        self.db = copy or LeistungsDB()
+        self.temp_dir = (
+            str(copy.path().parent) if copy else tempfile.gettempdir()
+        )
         self.google = Places()
         self.dateformat = "%d.%m.%Y"
         #: `None` unless a calendar is configured. Subscribed rather than
         #: called: a leistungstag is closed from a handler, from a button
         #: and from the scheduler, and the table is the one place all three
         #: pass through. See `leistungsbot.leistungs_calendar`.
-        self.calendar = leistungs_calendar.from_config(self.db)
+        #: A copy has none, the calendar is public.
+        self.calendar = (
+            None if copy else leistungs_calendar.from_config(self.db)
+        )
         if self.calendar:
             self.db.subscribe(self.calendar.on_change)
 
@@ -551,12 +564,12 @@ class Helper:
         return markup
 
     def unkown_location_button(self, location):
-        # Telegram takes 64 bytes. What does not fit is cut off, the start of
+        # Telegram has a limit. What does not fit is cut off, the start of
         # a name is enough for google to find it.
         def data(name):
             return json.dumps({"🍻q": name}, ensure_ascii=False)
 
-        while len(data(location).encode()) > 64:
+        while len(data(location).encode()) > MAX_CALLBACK_DATA:
             location = location[:-1]
         markup = InlineKeyboardMarkup(row_width=2)
         markup.add(

@@ -167,6 +167,11 @@ BEZAHLT = Command(
 KASSA = Command("kassa", "Show who has paid the membership fee", Access.ADMIN)
 MEINBEITRAG = Command("meinbeitrag", "Show what you owe the Kassier")
 ADMINLOG = Command("adminlog", "Show who did what", Access.ADMIN)
+TESTMODUS = Command(
+    "testmodus",
+    "Try things out, without anybody else noticing",
+    Access.ADMIN,
+)
 
 # --- locations ---------------------------------------------------------
 ADD_LOCATION = Command("add_location", "Add a new location recommendation")
@@ -240,6 +245,7 @@ ALL: tuple[Command, ...] = (
     SHOW_LOCATIONS,
     RATE_LOCATION,
     ADMINLOG,
+    TESTMODUS,
     BACKUP,
     BOTLOGS,
     SHOW_IDS,

@@ -36,7 +36,9 @@ LOGGED = frozenset(
 )
 
 #: Admin commands that change nothing
-READ_ONLY = frozenset({"adminlog", "antraege", "kassa", "slideshow"})
+READ_ONLY = frozenset(
+    {"adminlog", "antraege", "kassa", "slideshow", "testmodus"},
+)
 
 #: The two actions without a command of their own: the button under the
 #: reservation message, and publishing what the nomination decided

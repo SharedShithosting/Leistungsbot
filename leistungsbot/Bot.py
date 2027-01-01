@@ -11,7 +11,10 @@ import functools
 import logging
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import wait
 from datetime import datetime
+from pathlib import Path
 
 import telebot
 from telebot import custom_filters
@@ -39,11 +42,14 @@ from leistungsbot.handlers.lifecycle import PollLifecycleHandlers
 from leistungsbot.handlers.locations import LocationHandlers
 from leistungsbot.handlers.polls import PollHandlers
 from leistungsbot.handlers.statistik import StatistikHandlers
+from leistungsbot.handlers.testmodus import TestmodusHandlers
 from leistungsbot.handlers.verein import VereinHandlers
 from leistungsbot.handlers.votes import VoteHandlers
 from leistungsbot.handlers.zitate import ZitatHandlers
+from leistungsbot.leistungs_db import LeistungsDB
 from leistungsbot.states import LeistungsState
 from leistungsbot.states import UserContext
+from leistungsbot.testbot import TestBot
 
 # States storage
 # Now, you can pass storage to bot.
@@ -91,6 +97,7 @@ class LeistungsBot(
     InlineHandlers,
     BeitrittHandlers,
     AdminHandlers,
+    TestmodusHandlers,
     CallbackHandlers,
 ):
     """! The bot itself: the collaborators, and the handler wiring.
@@ -145,6 +152,7 @@ class LeistungsBot(
         ("add_member", {"commands": Commands.MITGLIED.names}),
         ("applications", {"commands": Commands.ANTRAEGE.names}),
         ("admin_log", {"commands": Commands.ADMINLOG.names}),
+        ("testmodus", {"commands": Commands.TESTMODUS.names}),
         ("rate_location_handler", {"commands": Commands.RATE_LOCATION.names}),
         ("kontakt", {"commands": Commands.KONTAKT.names}),
         ("beitreten", {"commands": Commands.BEITRETEN.names}),
@@ -210,13 +218,24 @@ class LeistungsBot(
     )
 
     def __init__(self) -> None:
-        self.bot = telebot.TeleBot(lc.config["bot_token"])
-        self.bot.add_custom_filter(custom_filters.StateFilter(self.bot))
-        self.helper = Helper(self.bot)
+        bot = telebot.TeleBot(lc.config["bot_token"])
+        self.set_up(bot, Helper(bot))
         self.scheduler = Scheduler(self.bot, self.helper)
+        #: Who is testing at the moment, by private chat
+        self.sandboxes: dict[int, Sandbox] = {}
+        self.route_updates()
+
+    def set_up(self, bot: telebot.TeleBot, helper: Helper) -> None:
+        """! What a `Sandbox` needs as well"""
+        self.bot = bot
+        self.bot.add_custom_filter(custom_filters.StateFilter(self.bot))
+        self.helper = helper
         self.last_text_nudes = datetime.min
         self.user_context: dict[int, UserContext] = {}
         self.register_handlers()
+
+    def new_sandbox(self, database: Path) -> Sandbox:
+        return Sandbox(self.bot, database)
 
     def context_of(self, update) -> UserContext:
         """! The scratch space belonging to whoever sent `update`
@@ -315,11 +334,11 @@ class LeistungsBot(
         bot.register_inline_handler(self.inline_query, func=lambda query: True)
         bot.register_chat_join_request_handler(self.join_request)
 
-        # Not `register_poll_answer_handler`: that hands every vote to a pool
+        # No `register_poll_answer_handler`: that hands every vote to a pool
         # of threads, and a vote carries nothing that says which one came
         # first. Changing your mind is two votes in a row, so they have to be
-        # written in the order telegram delivered them.
-        bot.process_new_poll_answer = self.poll_answers
+        # written in the order telegram delivered them. `route_updates` takes
+        # care of them instead.
 
         for handler, kwargs in self.MESSAGE_HANDLERS:
             function = getattr(self, handler)
@@ -443,6 +462,63 @@ class LeistungsBot(
         self.bot.polling()
 
 
+#: How many seconds the end of a test waits for what is going on in it
+PATIENCE = 10
+
+
+class Sandbox(LeistungsBot):
+    """! The bot somebody in the testing mode talks to
+
+    See `leistungsbot.handlers.testmodus`. Nothing in here is shared with the
+    real one, apart from the connection to telegram.
+    """
+
+    def __init__(
+        self,
+        real: telebot.TeleBot,
+        database: Path,
+    ) -> None:
+        """! @param database The copy. Its folder is named after the private
+        chat and the test: `42_a1b2`
+        """
+        self.folder = database.parent
+        chat_id, test = self.folder.name.split("_")
+        bot = TestBot(real, int(chat_id), test)
+        self.set_up(bot, Helper(bot, LeistungsDB(database)))
+        #: A thread of its own: the real bot has two for everybody, and a
+        #: test must not keep them busy. Only one, which keeps the order.
+        self.worker = ThreadPoolExecutor(1, f"testmodus-{chat_id}")
+
+    def hand_over(self, process, update, message=None) -> None:
+        """! Has the handlers look at an update, without waiting for them
+
+        @param process What to call with a list of these updates
+        @param message What to answer to if that fails
+        """
+        try:
+            self.worker.submit(self.run, process, update, message)
+        except RuntimeError:
+            logging.info("an update came too late for the testing mode")
+
+    def run(self, process, update, message) -> None:
+        try:
+            process([update])
+        except Exception as error:
+            self.helper.report_error(message, error)
+
+    def silence(self) -> None:
+        """! Finishes what was begun, and says nothing more after that
+
+        Not for as long as it takes: this is on one of the real bot's two
+        threads, and google may never answer.
+        """
+        wait([self.worker.submit(lambda: None)], timeout=PATIENCE)
+        self.bot.over = True
+
+    def close(self) -> None:
+        self.worker.shutdown(wait=False, cancel_futures=True)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="LeistungsBot - some realy weird bot.",
@@ -497,6 +573,7 @@ def main():
     lb = LeistungsBot()
     lb.publish_commands()
     lb.sweep_scratch_files()
+    lb.resume_tests()
     lb.sync_calendar()
     lb.start_watchdog()
     lb.infinite_poll()
