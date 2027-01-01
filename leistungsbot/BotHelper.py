@@ -832,6 +832,19 @@ class Helper:
             res += "🌘"
         return res.ljust(5, "🌑")
 
+    def title_of(self, leistungstag: dict) -> str:
+        """! What a leistungstag is called, with its number"""
+        kind = {
+            LeistungsTyp.KONKURENZ: "Konkurrenz Leistungstag",
+            LeistungsTyp.ZUSATZ: "Leistungstag Zusatztermin",
+            LeistungsTyp.JAHRES: "Jahresleistungstag",
+        }.get(leistungstag["type"], "Leistungstag")
+        return (
+            f"{kind} {self.db.getLeistungstagNumber(leistungstag)}: "
+            f"{self.db.getLocationName(leistungstag['location'])}, "
+            f"{leistungstag['date'].strftime(self.dateformat)}"
+        )
+
     def send_history_info(self, chat_id, leistungstag_key: int):
         ld = self.db.getLeistungstag(leistungstag_key)
         info = self.db.getLocationInfoByKey(ld["location"])
@@ -855,10 +868,23 @@ class Helper:
                 f"\n{name}: {criteria[name][0]:.2f}",
             )
 
+        photos = len(self.db.getPhotos(leistungstag_key))
         self.bot.send_message(
             chat_id,
             message,
             parse_mode="MarkdownV2",
+            reply_markup=(
+                self.buttons(
+                    [
+                        (
+                            f"📷 Fotos ({photos})",
+                            {"🍻album": [leistungstag_key, 0]},
+                        ),
+                    ],
+                )
+                if photos
+                else None
+            ),
         )
 
     def send_location_info2(self, chat_id, location_key: int):

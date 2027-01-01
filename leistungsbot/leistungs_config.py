@@ -34,6 +34,8 @@ template = {
     "fee_reminder": confuse.Optional(bool, default=False),
     # without it, leistungsbot.kriterien.DEFAULT
     "rating_criteria": confuse.Optional(confuse.StrSeq(split=False)),
+    # the hour at which the evening before is over, for photos and quotes
+    "evening_ends": confuse.Optional(int, default=12),
     # Absent means no calendar is kept, which is what every deployment did
     # before there was one. See leistungsbot.leistungs_calendar.
     "calendar": confuse.Optional(

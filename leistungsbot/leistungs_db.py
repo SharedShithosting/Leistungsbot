@@ -605,6 +605,10 @@ class LeistungsDB(
                 'DELETE FROM "participants" WHERE "event" = ?;',
                 (key,),
             )
+            cursor.execute(
+                'DELETE FROM "leistungstag_photos" WHERE "leistungstag" = ?;',
+                (key,),
+            )
             # these were said anyway
             cursor.execute(
                 'UPDATE "quotes" SET "leistungstag" = NULL '
@@ -683,6 +687,22 @@ class LeistungsDB(
             'SELECT * FROM "leistungstag" ORDER BY "date" DESC LIMIT 1;',
         )
         return self.convert(cursor.fetchone(), True)
+
+    def getLeistungstagNumber(self, leistungstag: dict) -> int:
+        """! The how manieth of its type it is"""
+        return (
+            self.cursor()
+            .execute(
+                'SELECT COUNT(*) FROM "leistungstag" WHERE "type" = ? '
+                'AND ("date", "key") <= (?, ?);',
+                (
+                    leistungstag["type"],
+                    leistungstag["date"],
+                    leistungstag["key"],
+                ),
+            )
+            .fetchone()[0]
+        )
 
     def getLeistungstagByNumber(self, number: int) -> dict | None:
         cursor = self.cursor(dictionary=True)

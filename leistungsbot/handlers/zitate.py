@@ -19,25 +19,9 @@ MAX_LENGTH = 500
 class ZitatHandlers:
     """The lines of the evening."""
 
-    def not_for_here(self, message) -> bool:
-        """! Whether something of the group would leave it, and says so
-
-        It may be looked at in the leistungschat, and by its people in
-        private.
-        """
-        if str(message.chat.id) == str(lc.config["leistungschat_id"]):
-            return False
-        if message.chat.type != "private":
-            self.bot.reply_to(
-                message,
-                "Des geht nur im Leistungschat, oda privat.",
-            )
-            return True
-        return self.is_a_stranger(message.from_user, message.chat.id)
-
     def zitat(self, message):
         try:
-            if self.not_for_here(message):
+            if self.not_for_here(message, message.from_user):
                 return
             if message.reply_to_message:
                 self.save_quote(message, message.reply_to_message)
@@ -125,7 +109,7 @@ class ZitatHandlers:
 
     def zitate(self, message):
         try:
-            if self.not_for_here(message):
+            if self.not_for_here(message, message.from_user):
                 return
             number = self.number_of(message, "/zitate")
             if number is None:

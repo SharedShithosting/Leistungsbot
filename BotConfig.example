@@ -20,6 +20,10 @@ backupchat_id: "your-backup-channel-id"
 #   - "💶 Preis/Leistung"
 #   - "🛋 Ambiente"
 
+# Optional. Photos and quotes of the day after count for the leistungstag until
+# this hour.
+# evening_ends: 12
+
 # Optional. The membership fee in euros per year, for /bezahlt and /kassa, and
 # whether members who owe it are reminded in private once a month.
 # membership_fee: "20"

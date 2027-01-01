@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from leistungsbot import leistungs_config as lc
 from leistungsbot.states import LeistungsState
 
 
@@ -123,6 +124,27 @@ class LocationHandlers:
             "Des is nur für Leit ausm Leistungschat.",
         )
         return True
+
+    def not_for_here(self, message, user) -> bool:
+        """! Whether something of the group would leave it, and says so
+
+        It may be looked at in the leistungschat, in the admin group, and by
+        its people in private.
+
+        @param message Where `user` asked for it
+        """
+        if str(message.chat.id) in (
+            str(lc.config["leistungschat_id"]),
+            str(lc.config["leistungsadmin_id"]),
+        ):
+            return False
+        if message.chat.type != "private":
+            self.bot.reply_to(
+                message,
+                "Des geht nur im Leistungschat, oda privat.",
+            )
+            return True
+        return self.is_a_stranger(user, message.chat.id)
 
     def press_upvote(self, call, key) -> bool:
         db = self.helper.db

@@ -20,6 +20,7 @@ from leistungsbot import beitrag
 from leistungsbot import leistungs_config as lc
 from leistungsbot import mentions
 from leistungsbot.BotHelper import LeistungsTyp
+from leistungsbot.handlers.fotos import OFFICIAL
 from leistungsbot.leistungs_db import LeistungsTagState
 
 
@@ -63,6 +64,9 @@ class Scheduler:
         self.schedule.every().sunday.at("04:00").do(self.send_backup)
         self.schedule.every().day.at("05:00").do(self.check_locations_monthly)
         self.schedule.every().day.at("10:00").do(self.ask_for_no_shows)
+        # while they are all there, and again when one is missing
+        self.schedule.every().day.at("21:00").do(self.ask_for_photos, 0)
+        self.schedule.every().day.at("12:30").do(self.ask_for_photos, 1)
         self.schedule.every().day.at("11:00").do(self.remind_of_fees)
         # late, so that the no-shows are known by then
         self.schedule.every().day.at("17:00").do(self.ask_for_ratings)
@@ -254,6 +258,26 @@ class Scheduler:
             reply_markup=markup,
             parse_mode=mentions.PARSE_MODE,
         )
+
+    @job
+    def ask_for_photos(self, days_ago: int) -> None:
+        """! Asks the admins for the photos that are missing (#125)"""
+        day = (datetime.now() - timedelta(days=days_ago)).date()
+        for leistungstag in self.db.getLeistungstageByDate(day) or []:
+            there = {
+                photo["kind"]
+                for photo in self.db.getPhotos(leistungstag["key"])
+            }
+            missing = [
+                name for kind, name in OFFICIAL.items() if kind not in there
+            ]
+            if missing:
+                self.bot.send_message(
+                    lc.config["leistungsadmin_id"],
+                    f"📷 Fian {self.helper.title_of(leistungstag)} brauch i "
+                    f"nu: {' und '.join(missing)}. Schickts ma's ois Antwort "
+                    "auf de Nachricht, oda privat.",
+                )
 
     @job
     def remind_of_fees(self) -> None:

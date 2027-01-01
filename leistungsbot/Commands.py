@@ -132,6 +132,8 @@ SWITCHEROO = Command(
 
 # --- what is left of an evening ----------------------------------------
 ZITAT = Command("zitat", "Save a quote as a reply to it, or show a random one")
+ALBUM = Command("album", "Show the photos of one leistungstag")
+VERGISS = Command("vergiss", "Take the photo you reply to out of the album")
 ZITATE = Command("zitate", "Show the quotes of one leistungstag")
 
 # --- the verein --------------------------------------------------------
@@ -217,6 +219,8 @@ ALL: tuple[Command, ...] = (
     NOSHOW,
     ZITAT,
     ZITATE,
+    ALBUM,
+    VERGISS,
     VORSTAND,
     SET_VORSTAND,
     MITGLIEDER,

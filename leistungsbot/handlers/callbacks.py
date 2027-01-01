@@ -49,6 +49,7 @@ ADMIN_CALLBACKS = frozenset(
         "suggest_more",
         "winner",
         "apply",
+        "foto",
     },
 )
 
@@ -70,6 +71,8 @@ METHODS = {
     "suggest_more": "press_suggest_more",
     "winner": "press_winner",
     "apply": "press_apply",
+    "foto": "press_foto",
+    "album": "press_album",
     "unquote": "press_unquote",
     "paid": "press_paid",
     "unpaid": "press_unpaid",

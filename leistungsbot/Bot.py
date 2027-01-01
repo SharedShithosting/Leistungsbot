@@ -28,6 +28,7 @@ from leistungsbot.handlers.attendance import AttendanceHandlers
 from leistungsbot.handlers.beitritt import BeitrittHandlers
 from leistungsbot.handlers.bewertung import BewertungHandlers
 from leistungsbot.handlers.callbacks import CallbackHandlers
+from leistungsbot.handlers.fotos import FotoHandlers
 from leistungsbot.handlers.general import GeneralHandlers
 from leistungsbot.handlers.history import HistoryHandlers
 from leistungsbot.handlers.inline import InlineHandlers
@@ -86,6 +87,7 @@ class LeistungsBot(
     KontaktHandlers,
     KassaHandlers,
     ZitatHandlers,
+    FotoHandlers,
     InlineHandlers,
     BeitrittHandlers,
     AdminHandlers,
@@ -131,6 +133,8 @@ class LeistungsBot(
         ("noshow", {"commands": Commands.NOSHOW.names}),
         ("zitat", {"commands": Commands.ZITAT.names}),
         ("zitate", {"commands": Commands.ZITATE.names}),
+        ("album", {"commands": Commands.ALBUM.names}),
+        ("forget_photo", {"commands": Commands.VERGISS.names}),
         ("bezahlt", {"commands": Commands.BEZAHLT.names}),
         ("kassa", {"commands": Commands.KASSA.names}),
         ("meinbeitrag", {"commands": Commands.MEINBEITRAG.names}),
@@ -199,6 +203,9 @@ class LeistungsBot(
             "switcheroo_alternate_location",
             {"state": LeistungsState.switcherooAlternateLocation},
         ),
+        # Last: a photo may also be an answer to what a conversation above
+        # has asked for.
+        ("photo", {"content_types": ["photo", "document"]}),
     )
 
     def __init__(self) -> None:

@@ -180,6 +180,25 @@ CREATE TABLE IF NOT EXISTS "quotes" (
   "leistungstag" INTEGER REFERENCES "leistungstag" ("key")
 );
 
+-- Only what telegram needs to send a photo again. The photos themselves stay
+-- out of the database, which is sent around as a backup every week.
+CREATE TABLE IF NOT EXISTS "leistungstag_photos" (
+  "key"            INTEGER   PRIMARY KEY AUTOINCREMENT,
+  "leistungstag"   INTEGER   NOT NULL REFERENCES "leistungstag" ("key"),
+  -- 'gruppe', 'unterschrift' or 'album'
+  "kind"           TEXT      NOT NULL,
+  "file_id"        TEXT      NOT NULL,
+  "file_unique_id" TEXT      NOT NULL,
+  -- sent as a file rather than as a photo, telegram tells them apart
+  "document"       INTEGER   NOT NULL DEFAULT 0,
+  -- a telegram user id, NULL for an anonymous admin
+  "sender"         INTEGER,
+  "sent_at"        TIMESTAMP NOT NULL,
+  -- the message in the leistungschat, for what is in the album
+  "message_id"     INTEGER,
+  UNIQUE ("leistungstag", "file_unique_id")
+);
+
 -- Membership fees. Several rows for somebody who pays in parts.
 CREATE TABLE IF NOT EXISTS "payments" (
   "key"         INTEGER   PRIMARY KEY AUTOINCREMENT,
