@@ -19,12 +19,15 @@ CREATE TABLE IF NOT EXISTS "locations" (
   "key"             INTEGER PRIMARY KEY AUTOINCREMENT,
   "name"            TEXT    NOT NULL UNIQUE,
   "google-place-id" TEXT    NOT NULL,
+  -- unused since #58, LeistungsDB asks the leistungstage instead
   "visited"         INTEGER NOT NULL DEFAULT 0,
   "address"         TEXT    NOT NULL,
   "phone"           TEXT,
   "url"             TEXT    NOT NULL,
   "lng"             REAL    NOT NULL,
-  "lat"             REAL    NOT NULL
+  "lat"             REAL    NOT NULL,
+  -- out of business, according to google
+  "closed_down"     INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS "members" (

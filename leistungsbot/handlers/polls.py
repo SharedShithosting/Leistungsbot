@@ -211,8 +211,7 @@ class PollHandlers:
             if open_state[0] == Openness.CLOSED:
                 self.bot.send_message(
                     call.message.chat.id,
-                    "I glaub ned, dass de offn hom. Bist da sicha?\n\n"
-                    + open_state[1],
+                    "I glaub ned, dass de offn hom. Bist da sicha?\n\n" + open_state[1],
                     reply_markup=self.helper.check_open_hours_keyboard(
                         "Des passt so, i kenn mi aus",
                     ),

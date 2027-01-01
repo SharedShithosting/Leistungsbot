@@ -83,6 +83,18 @@ class Places:
             language=self.language,
         ).get("result", {})
 
+    def getBusinessStatus(self, place_id) -> str | None:
+        """! Whether a place is still in business
+
+        @returns `OPERATIONAL`, `CLOSED_TEMPORARILY`, `CLOSED_PERMANENTLY`
+                 or `None` when google does not say
+        """
+        return (
+            self.gmaps.place(place_id, fields=["business_status"])
+            .get("result", {})
+            .get("business_status")
+        )
+
     def findPlace(self, query):
         res = self.gmaps.find_place(
             query,

@@ -62,7 +62,9 @@ def test_a_failing_dev_chat_does_not_hide_the_error(app):
 
     # the user still hears about it, and nothing propagates
     reply = app.bot.reply_to.call_args.args[1]
-    assert "the real cause" in reply
+    assert "An error occurred!" in reply
+    # without the details: they carry paths and worse, see #106
+    assert "the real cause" not in reply
 
 
 def test_a_failing_user_reply_does_not_stop_the_dev_report(app):

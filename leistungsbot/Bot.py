@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import functools
 import logging
+import os
 import threading
 from datetime import datetime
 
@@ -18,6 +19,7 @@ from telebot.storage import StateMemoryStorage
 from telegram_bot_calendar import DetailedTelegramCalendar
 
 from leistungsbot import Commands
+from leistungsbot import health
 from leistungsbot import leistungs_config as lc
 from leistungsbot.BotHelper import Helper
 from leistungsbot.BotScheduler import Scheduler
@@ -312,6 +314,47 @@ class LeistungsBot(
         thread.start()
         return thread
 
+    def watch_polling(self, watchdog: health.Watchdog) -> None:
+        """! Counts every answer telegram gives to the polling as a beat
+
+        Telebot keeps its loop to itself, but the loop goes through
+        `get_updates`. It returns at least every 20 seconds, with an empty
+        list when nothing happened, and raises when telegram is out of reach.
+        """
+        get_updates = self.bot.get_updates
+
+        @functools.wraps(get_updates)
+        def watched(*args, **kwargs):
+            updates = get_updates(*args, **kwargs)
+            watchdog.beat("polling")
+            return updates
+
+        self.bot.get_updates = watched
+
+    def on_hang(self, stuck: list[str]) -> None:
+        """! Ends the process, so that docker starts a new one
+
+        `restart: always` only helps against a bot that is gone, and docker
+        does nothing about one it has found to be unhealthy.
+        """
+        logging.critical("no sign of life from %s", ", ".join(stuck))
+        try:
+            self.bot.send_message(
+                lc.config["chat_id"],
+                "Hi Devs!!\nI häng, nix mehr ghört von: "
+                f"{', '.join(stuck)}. I start mi neich.",
+            )
+        except Exception:
+            logging.exception("could not tell the devs about the hang")
+        # not sys.exit: that waits for the threads, and one of them is stuck
+        os._exit(1)
+
+    def start_watchdog(self) -> None:
+        watchdog = health.Watchdog(self.on_hang)
+        self.watch_polling(watchdog)
+        self.scheduler.on_tick = lambda: watchdog.beat("scheduler")
+        watchdog.start()
+
     def infinite_poll(self):
         self.bot.infinity_polling()
 
@@ -374,4 +417,5 @@ def main():
     lb.publish_commands()
     lb.sweep_scratch_files()
     lb.sync_calendar()
+    lb.start_watchdog()
     lb.infinite_poll()

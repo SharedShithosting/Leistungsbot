@@ -343,9 +343,7 @@ def test_the_backfill_gives_up_after_enough_refusals(db, calendar, sync):
     sync.calendar = refusing
 
     assert sync.backfill() == 0
-    assert refusing.update_event.call_count == (
-        leistungs_calendar.BACKFILL_GIVE_UP
-    )
+    assert refusing.update_event.call_count == (leistungs_calendar.BACKFILL_GIVE_UP)
 
 
 def test_a_success_in_between_resets_the_patience(db, calendar, sync):
@@ -508,9 +506,7 @@ def test_the_timezone_falls_back_to_the_containers(db, calendar, monkeypatch):
 def test_a_configured_timezone_beats_the_containers(db, calendar, monkeypatch):
     monkeypatch.setenv("TZ", "Europe/Berlin")
 
-    assert CalendarSync(calendar, db, "Europe/Vienna").timezone == (
-        "Europe/Vienna"
-    )
+    assert CalendarSync(calendar, db, "Europe/Vienna").timezone == ("Europe/Vienna")
 
 
 def test_the_timezone_falls_back_to_vienna(db, calendar, monkeypatch):
@@ -667,9 +663,7 @@ def test_the_uid_is_an_id_google_accepts():
     uid = event_uid(1)
 
     assert len(uid) >= 5
-    assert all(
-        character in "0123456789abcdefghijklmnopqrstuv" for character in uid
-    )
+    assert all(character in "0123456789abcdefghijklmnopqrstuv" for character in uid)
 
 
 # ───────────────────────────── configuration ────────────────────────────

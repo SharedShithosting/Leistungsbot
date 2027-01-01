@@ -45,6 +45,19 @@ COMING = 0
 SCRATCH_MAX_AGE = timedelta(days=7)
 
 
+#: The ids `store_to_rand_file` hands out
+SCRATCH_IDS = range(10000, 100001)
+
+
+def is_scratch_id(value) -> bool:
+    """! Whether `value` can be the id of a scratch file
+
+    It comes back from telegram in the data of a button, so it is whatever
+    the client sent, and it ends up in a path and in `pickle.load` (#106).
+    """
+    return type(value) is int and value in SCRATCH_IDS
+
+
 class LeistungsTyp(IntEnum):
     NORMAL = 1
     KONKURENZ = 2
@@ -94,7 +107,9 @@ class Helper:
     def escape_markdown(self, text: str, markdown_version: int = 2):
         return telebot.formatting.escape_markdown(text)
 
-    def get_full_temp_file(self, file_id: str):
+    def get_full_temp_file(self, file_id: int):
+        if not is_scratch_id(file_id):
+            raise ValueError("not the id of a scratch file")
         return os.path.join(self.temp_dir, str(file_id) + "_leistung")
 
     def get_full_temp_file_handle(self, file_id: str, rw=False):
@@ -112,7 +127,7 @@ class Helper:
         belongs in the presser's `UserContext` in the meantime so
         `process_cancel` can find it. See #97.
         """
-        rand_id = random.randint(10000, 100000)
+        rand_id = random.choice(SCRATCH_IDS)
         with self.get_full_temp_file_handle(rand_id, True) as handle:
             pickle.dump(data, handle)
         return rand_id
@@ -200,9 +215,7 @@ class Helper:
         markup = InlineKeyboardMarkup(row_width=1)
         if leistungstage:
             for leistungstag in leistungstage:
-                callback_key = (
-                    "🍻closed" if leistungstag["closed"] == 1 else "🍻open"
-                )
+                callback_key = "🍻closed" if leistungstag["closed"] == 1 else "🍻open"
                 markup.add(
                     InlineKeyboardButton(
                         self.db.getLocationName(leistungstag["location"]),
@@ -333,9 +346,7 @@ class Helper:
         markup = InlineKeyboardMarkup(row_width=1)
         for i in range(len(history)):
             name = (
-                str(i + 1)
-                + "."
-                + str(self.db.getLocationName(history[i]["location"]))
+                str(i + 1) + "." + str(self.db.getLocationName(history[i]["location"]))
             )
             markup.add(
                 InlineKeyboardButton(
@@ -470,7 +481,9 @@ class Helper:
         elif type == LeistungsTyp.KONKURENZ:
             question = f'Konkurrenz Leistungstag {count}: am {date_str} in "{location}"'
         elif type == LeistungsTyp.ZUSATZ:
-            question = f'Leistungstag Zusatztermin {count}: am {date_str} in "{location}"'
+            question = (
+                f'Leistungstag Zusatztermin {count}: am {date_str} in "{location}"'
+            )
         else:
             question = "Keine Ahnung wos wia grad polln..."
         poll_message = self.bot.send_poll(
@@ -501,7 +514,6 @@ class Helper:
                 int(type),
                 telegram_poll_id=poll_message.poll.id,
             )
-            self.db.setLocationVisitedState(location, True)
             self.bot.pin_chat_message(chat_id, poll_message.message_id)
 
     def send_location_info(self, chat_id, place_id, reply_markup=None):
@@ -607,16 +619,13 @@ class Helper:
         info = self.db.getLocationInfoByKey(ld["location"])
         rating = self.db.getAvgLocationRating(info["name"])
 
-        message = (
-            f"""*{self.escape_markdown(info.get('name'))}*"""
-            + self.escape_markdown(
-                f"""
+        message = f"""*{self.escape_markdown(info.get('name'))}*""" + self.escape_markdown(
+            f"""
 {ld['date'].strftime(self.dateformat)}
 {self.get_stars(rating)}
 {info.get('address')}
 {info.get('phone')}
 {info.get('url')}""",
-            )
         )
 
         self.bot.send_message(
@@ -629,14 +638,11 @@ class Helper:
         info = self.db.getLocationInfoByKey(location_key)
         self.send_location_info(chat_id, info["google-place-id"])
 
-        message = (
-            f"""*{self.escape_markdown(info.get('name'))}*"""
-            + self.escape_markdown(
-                f"""
+        message = f"""*{self.escape_markdown(info.get('name'))}*""" + self.escape_markdown(
+            f"""
 {info.get('address')}
 {info.get('phone')}
 {info.get('url')}""",
-            )
         )
         self.bot.send_message(
             chat_id,
@@ -649,16 +655,13 @@ class Helper:
         info = self.db.getLocationInfoByKey(ld["location"])
         rating = self.db.getAvgLocationRating(info["name"])
 
-        message = (
-            f"""*{self.escape_markdown(info.get('name'))}*"""
-            + self.escape_markdown(
-                f"""
+        message = f"""*{self.escape_markdown(info.get('name'))}*""" + self.escape_markdown(
+            f"""
 {ld['date'].strftime(self.dateformat)}
 {self.get_stars(rating)}
 {info.get('address')}
 {info.get('phone')}
 {info.get('url')}""",
-            )
         )
 
         self.bot.send_message(
@@ -685,7 +688,6 @@ class Helper:
             )
         except BaseException:
             pass
-        self.db.setLocationVisitedStateKey(ld["location"], False)
         self.db.removeLeistungstag(leistungstag_key)
         return res
 
@@ -726,7 +728,12 @@ class Helper:
             )
 
         try:
-            self.bot.reply_to(message, f"An error occurred!\nError: {error}")
+            # Not what went wrong: that goes to the devs. An exception has
+            # paths and other insides in it, and the sender may be anybody.
+            self.bot.reply_to(
+                message,
+                "An error occurred! De Devs wissn scho Bescheid.",
+            )
         except Exception:
             logging.exception("could not tell the user about the error")
 

@@ -34,6 +34,15 @@ from leistungsbot import leistungs_config as lc
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
 
+#: Whether the group has been to a location, or is about to go. Asked of the
+#: leistungstage rather than stored (#58): a flag next to them was one more
+#: thing every writer had to remember, and purging one of two visits cleared
+#: it.
+VISITED = (
+    'EXISTS (SELECT 1 FROM "leistungstag" '
+    'WHERE "leistungstag"."location" = "locations"."key")'
+)
+
 SCHEMA = Path(__file__).parent / "schema.sql"
 
 #: Columns that joined a table after databases with that table were already
@@ -41,6 +50,7 @@ SCHEMA = Path(__file__).parent / "schema.sql"
 #: adds whatever is missing. (table, column, declaration)
 ADDED_COLUMNS = (
     ("members", "name", "TEXT"),
+    ("locations", "closed_down", "INTEGER NOT NULL DEFAULT 0"),
     ("leistungstag", "telegram_poll_id", "TEXT"),
     ("participants", "coming", "INTEGER NOT NULL DEFAULT 1"),
 )
@@ -149,8 +159,7 @@ class LeistungsDB:
             columns = self.mydb.execute(f'PRAGMA table_info("{table}");')
             if column not in [row[1] for row in columns]:
                 self.mydb.execute(
-                    f'ALTER TABLE "{table}" ADD COLUMN '
-                    f'"{column}" {declaration};',
+                    f'ALTER TABLE "{table}" ADD COLUMN ' f'"{column}" {declaration};',
                 )
 
     def is_connected(self) -> bool:
@@ -291,12 +300,8 @@ class LeistungsDB:
                     (
                         name,
                         place_id,
-                        info.get("geometry", {})
-                        .get("location", {})
-                        .get("lat", None),
-                        info.get("geometry", {})
-                        .get("location", {})
-                        .get("lng", None),
+                        info.get("geometry", {}).get("location", {}).get("lat", None),
+                        info.get("geometry", {}).get("location", {}).get("lng", None),
                         info.get("formatted_address", None),
                         info.get("international_phone_number", None),
                         info.get("url", None),
@@ -341,43 +346,49 @@ class LeistungsDB:
     def getVisitedLocations(self):
         cursor = self.cursor()
         cursor.execute(
-            'SELECT "name", "key" FROM "locations" WHERE "visited" = 1;',
+            f'SELECT "name", "key" FROM "locations" WHERE {VISITED};',
         )
         return self.convert(cursor.fetchall())
 
     def getVirgineLocations(self):
         cursor = self.cursor()
         cursor.execute(
-            'SELECT "name", "key" FROM "locations" WHERE "visited" = 0 '
+            f'SELECT "name", "key" FROM "locations" WHERE NOT {VISITED} '
+            'AND "closed_down" = 0 '
             'ORDER BY "name" DESC;',
         )
         return self.convert(cursor.fetchall())
 
     def getLocationInfo(self, location_name):
-        cursor = self.cursor(dictionary=True)
-        cursor.execute(
-            'SELECT * FROM "locations" WHERE "name" = ?;',
-            (location_name,),
-        )
-        return self.convert(cursor.fetchone(), True)
+        return self.getLocationInfoByKey(self.getLocationKey(location_name))
 
     def getLocationInfoByKey(self, key: int):
         cursor = self.cursor(dictionary=True)
         cursor.execute('SELECT * FROM "locations" WHERE "key" = ?;', (key,))
-        return self.convert(cursor.fetchone(), True)
+        info = self.convert(cursor.fetchone(), True)
+        if info:
+            # the column of that name is what older versions wrote
+            info["visited"] = cursor.execute(
+                f'SELECT {VISITED} FROM "locations" WHERE "key" = ?;',
+                (key,),
+            ).fetchone()[0]
+        return info
 
-    def setLocationVisitedState(self, location_name, visited=True):
-        cursor = self.cursor()
-        cursor.execute(
-            'UPDATE "locations" SET "visited" = ? WHERE "name" = ?;',
-            (int(visited), location_name),
-        )
+    def getLocations(self) -> list[dict]:
+        """! Every location, visited or not"""
+        cursor = self.cursor(dictionary=True)
+        cursor.execute('SELECT * FROM "locations" ORDER BY "name";')
+        return self.convert(cursor.fetchall()) or []
 
-    def setLocationVisitedStateKey(self, location_key, visited=True):
-        cursor = self.cursor()
-        cursor.execute(
-            'UPDATE "locations" SET "visited" = ? WHERE "key" = ?;',
-            (int(visited), location_key),
+    def setLocationClosedDown(self, key: int, closed_down: bool) -> None:
+        """! Whether a location is out of business
+
+        Marked rather than removed: the history points at the ones that
+        were visited, and google has been wrong before.
+        """
+        self.cursor().execute(
+            'UPDATE "locations" SET "closed_down" = ? WHERE "key" = ?;',
+            (int(closed_down), key),
         )
 
     # ──────────────────────────────── ratings ───────────────────────────────
@@ -593,8 +604,7 @@ class LeistungsDB:
 
         cursor = self.cursor(dictionary=True)
         cursor.execute(
-            f'SELECT * FROM "leistungstag" {where} ORDER BY "date" DESC '
-            f"{limit};",
+            f'SELECT * FROM "leistungstag" {where} ORDER BY "date" DESC ' f"{limit};",
             values,
         )
         return self.convert(cursor.fetchall())
@@ -624,16 +634,6 @@ class LeistungsDB:
         cursor.execute(
             'UPDATE "leistungstag" SET "location" = ? WHERE "key" = ?;',
             (new_location_id, lt_id),
-        )
-        cursor.execute(
-            'UPDATE "locations" SET "visited" = '
-            '(SELECT COUNT(*) > 0 FROM "leistungstag" WHERE "location" = ?) '
-            'WHERE "key" = ?;',
-            (old_location_id, old_location_id),
-        )
-        cursor.execute(
-            'UPDATE "locations" SET "visited" = 1 WHERE "key" = ?;',
-            (new_location_id,),
         )
         self.announce(Change.UPDATED, self.getLeistungstag(lt_id))
 
@@ -676,8 +676,7 @@ class LeistungsDB:
         with self.mydb:
             cursor.execute("BEGIN IMMEDIATE;")
             event = cursor.execute(
-                'SELECT "key" FROM "leistungstag" '
-                'WHERE "telegram_poll_id" = ?;',
+                'SELECT "key" FROM "leistungstag" ' 'WHERE "telegram_poll_id" = ?;',
                 (telegram_poll_id,),
             ).fetchone()
             if event is None:
@@ -693,8 +692,7 @@ class LeistungsDB:
                 (user_id,),
             ).fetchone()
             cursor.execute(
-                'DELETE FROM "participants" '
-                'WHERE "event" = ? AND "member" = ?;',
+                'DELETE FROM "participants" ' 'WHERE "event" = ? AND "member" = ?;',
                 (event[0], member[0]),
             )
             if coming is not None:

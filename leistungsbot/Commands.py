@@ -181,9 +181,7 @@ def as_telebot(commands: list[Command]) -> list[telebot.types.BotCommand]:
     Aliases are left out on purpose: telegram shows this list as the command
     menu, and two entries running the same handler only take up room.
     """
-    return [
-        telebot.types.BotCommand(c.command, c.description) for c in commands
-    ]
+    return [telebot.types.BotCommand(c.command, c.description) for c in commands]
 
 
 def help_text(access: Access = Access.PUBLIC) -> str:

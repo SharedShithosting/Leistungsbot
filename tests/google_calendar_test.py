@@ -87,9 +87,7 @@ def test_the_event_carries_our_own_id(calendar, service, event):
     stored to find the event again."""
     calendar.add_event(event)
 
-    assert service.events().insert.call_args.kwargs["body"]["id"] == (
-        "leistungstag42"
-    )
+    assert service.events().insert.call_args.kwargs["body"]["id"] == ("leistungstag42")
 
 
 def test_the_request_is_executed(calendar, service, event):

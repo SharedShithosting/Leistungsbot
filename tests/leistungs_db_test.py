@@ -134,9 +134,7 @@ def test_an_unknown_location_is_none(db):
 def test_the_same_place_twice_is_a_duplicate(db):
     add_location(db)
 
-    assert (
-        db.addLocation("place-a", "Bar A") == LeistungsReturnCodes.DB_DUPLICATE
-    )
+    assert db.addLocation("place-a", "Bar A") == LeistungsReturnCodes.DB_DUPLICATE
     assert len(db.getAllLocations()) == 1
 
 
@@ -151,10 +149,34 @@ def test_visited_splits_the_lists(db):
     add_location(db, "Bar A", "place-a")
     add_location(db, "Bar B", "place-b")
 
-    db.setLocationVisitedState("Bar A", True)
+    add_leistungstag(db)
 
     assert db.getVisitedLocations() == [["Bar A", 1]]
     assert db.getVirgineLocations() == [["Bar B", 2]]
+
+
+def test_purging_one_of_two_visits_leaves_the_location_visited(db):
+    """The flag used to be cleared with the first one (#58)."""
+    key = add_location(db)
+    first = add_leistungstag(db, poll_id=1)
+    second = add_leistungstag(db, poll_id=2)
+
+    db.removeLeistungstag(first)
+    assert db.getLocationInfoByKey(key)["visited"] == 1
+
+    db.removeLeistungstag(second)
+    assert db.getLocationInfoByKey(key)["visited"] == 0
+
+
+def test_a_closed_down_location_is_not_offered(db):
+    key = add_location(db)
+
+    db.setLocationClosedDown(key, True)
+    assert db.getVirgineLocations() is None
+    assert [row["closed_down"] for row in db.getLocations()] == [1]
+
+    db.setLocationClosedDown(key, False)
+    assert db.getVirgineLocations() == [["Bar A", key]]
 
 
 def test_a_location_can_be_removed(db):
@@ -335,9 +357,7 @@ def test_state_filters(db):
     closed_key = add_leistungstag(db, poll_id=2)
     db.closeLeistungstag(closed_key)
 
-    assert [
-        lt["key"] for lt in db.getLeistungsTags(state=LeistungsTagState.OPEN)
-    ] == [
+    assert [lt["key"] for lt in db.getLeistungsTags(state=LeistungsTagState.OPEN)] == [
         open_key,
     ]
 
@@ -383,7 +403,6 @@ def test_switching_moves_the_leistungstag(db):
     a = add_location(db, "Bar A", "place-a")
     b = add_location(db, "Bar B", "place-b")
     key = add_leistungstag(db, "Bar A")
-    db.setLocationVisitedState("Bar A", True)
 
     db.switchLeistungstagLocation(key, a, b)
 

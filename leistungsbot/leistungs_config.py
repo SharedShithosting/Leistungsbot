@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 
 import confuse
 import platformdirs
@@ -11,8 +12,7 @@ template = {
         "path": confuse.Optional(
             str,
             default=str(
-                platformdirs.user_data_path("LeistungsBot")
-                / "leistungs_db.sqlite",
+                platformdirs.user_data_path("LeistungsBot") / "leistungs_db.sqlite",
             ),
         ),
     },
@@ -41,33 +41,54 @@ template = {
 }
 
 __config = confuse.Configuration("LeistungsBot", __name__)
-if os.environ.get("LEISTUNGSBOT_CONFIG_FILE"):
-    __config.set_file(
-        os.environ.get(
-            "LEISTUNGSBOT_CONFIG_FILE",
-        ),
-        base_for_paths=True,
-    )
+#: The file LEISTUNGSBOT_CONFIG_FILE names, if it names one
+config_file = os.environ.get("LEISTUNGSBOT_CONFIG_FILE")
+#: Why that file could not be read. Only `set_args` can tell whether this is
+#: a problem: the command line may name another file.
+__file_error: confuse.ConfigError | None = None
+if config_file:
+    try:
+        __config.set_file(config_file, base_for_paths=True)
+    except confuse.ConfigError as error:
+        __file_error = error
 __config.set_env()
 try:
     config = __config.get(template)  # NOQA
-except Exception:
-    print(
-        "Configuration error: "
-        "Please make sure to set the environment variables or provide a configuration file.",
-    )
+except confuse.ConfigError:
     config = None
 
 
+def __fail(error: confuse.ConfigError, file: str | None) -> None:
+    """! Says what is wrong with the configuration, and ends the program"""
+    where = (
+        f"Read from: {file}"
+        if file
+        else "LEISTUNGSBOT_CONFIG_FILE is not set and there is no --config."
+    )
+    print(
+        f"Configuration error: {error}\n{where}\n"
+        "Set the key in the config file or as an environment variable, "
+        "see BotConfig.example.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
 def set_args(namespace: argparse.Namespace, dots: bool = False):
-    if namespace.config:
-        __config.set_file(
-            namespace.config,
-            base_for_paths=True,
-        )
-    __config.set_args(namespace, dots)
     global config
-    config = __config.get(template)  # NOQA
+    file = namespace.config or config_file
+    try:
+        if namespace.config:
+            __config.set_file(
+                namespace.config,
+                base_for_paths=True,
+            )
+        elif __file_error:
+            raise __file_error
+        __config.set_args(namespace, dots)
+        config = __config.get(template)  # NOQA
+    except confuse.ConfigError as error:
+        __fail(error, file)
 
 
 def __getitem__(self, key):

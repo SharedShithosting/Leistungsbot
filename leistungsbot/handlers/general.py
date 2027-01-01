@@ -18,9 +18,7 @@ from leistungsbot import leistungs_config as lc
 from leistungsbot.states import LeistungsState
 
 #: Every name telebot will match as a command, aliases included.
-KNOWN_COMMANDS = frozenset(
-    name for command in Commands.ALL for name in command.names
-)
+KNOWN_COMMANDS = frozenset(name for command in Commands.ALL for name in command.names)
 
 
 class GeneralHandlers:

@@ -69,9 +69,7 @@ def test_single_hit_skips_the_choice(app, google):
     support.assert_not_said(app, "Suach da aus wost willst")
     app.bot.send_venue.assert_called_once()
     assert {"🍻select"} <= {
-        key
-        for p in support.callback_payloads(support.last_markup(app))
-        for key in p
+        key for p in support.callback_payloads(support.last_markup(app)) for key in p
     }
 
 

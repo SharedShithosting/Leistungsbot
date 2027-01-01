@@ -47,4 +47,8 @@ ENV LEISTUNGSBOT_CONFIG_FILE="/config/BotConfig.yml"
 ENV LEISTUNGSBOT_SQLITE__PATH="/data/leistungs_db.sqlite"
 VOLUME /data
 
+# see leistungsbot/health.py, which also restarts a bot that hangs
+HEALTHCHECK --interval=1m --timeout=10s --start-period=2m \
+  CMD [ "python", "-m", "leistungsbot.health" ]
+
 CMD [ "python", "-m", "leistungsbot" ]

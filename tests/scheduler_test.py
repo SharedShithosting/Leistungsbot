@@ -79,6 +79,7 @@ def test_the_expected_jobs_are_registered(scheduler):
         "send_reservation",
         "close_previous",
         "send_backup",
+        "check_locations_monthly",
     }
 
 
@@ -202,3 +203,107 @@ def test_no_backup_chat_means_no_backup(scheduler):
     scheduler.send_backup()
 
     scheduler.helper.send_backup.assert_not_called()
+
+
+# --- staying alive ------------------------------------------------------
+
+
+def test_a_failing_job_is_reported_and_keeps_its_schedule(scheduler, db):
+    """An exception used to end the scheduler thread, and every job with it."""
+    db.getOpenLeistungsTag.side_effect = RuntimeError("no database")
+    job = next(
+        job
+        for job in scheduler.schedule.get_jobs()
+        if job.job_func.__name__ == "send_reminder"
+    )
+
+    job.run()
+
+    assert "no database" in scheduler.bot.send_message.call_args.args[1]
+    assert job.next_run > datetime.now()
+
+
+# --- check_locations (#120) ---------------------------------------------
+
+
+@pytest.fixture
+def places(scheduler, db, monkeypatch):
+    monkeypatch.setattr("leistungsbot.BotScheduler.time.sleep", MagicMock())
+    db.getLocations.return_value = [
+        {
+            "key": 1,
+            "name": "Bar A",
+            "google-place-id": "place-a",
+            "closed_down": 0,
+        },
+        {
+            "key": 2,
+            "name": "Bar B",
+            "google-place-id": "place-b",
+            "closed_down": 1,
+        },
+    ]
+    status = {"place-a": "OPERATIONAL", "place-b": "CLOSED_PERMANENTLY"}
+    scheduler.helper.google.getBusinessStatus.side_effect = status.get
+    return status
+
+
+def test_nothing_changed_is_quiet(scheduler, db, places):
+    scheduler.check_locations()
+
+    db.setLocationClosedDown.assert_not_called()
+    scheduler.bot.send_message.assert_not_called()
+
+
+def test_a_place_that_closed_for_good_is_marked(scheduler, db, places):
+    places["place-a"] = "CLOSED_PERMANENTLY"
+
+    scheduler.check_locations()
+
+    db.setLocationClosedDown.assert_called_once_with(1, True)
+    args = scheduler.bot.send_message.call_args.args
+    assert args[0] == support.LEISTUNGSADMIN_ID
+    assert "Bar A" in args[1]
+
+
+def test_a_place_that_reopened_comes_back(scheduler, db, places):
+    places["place-b"] = "OPERATIONAL"
+
+    scheduler.check_locations()
+
+    db.setLocationClosedDown.assert_called_once_with(2, False)
+
+
+@pytest.mark.parametrize("status", ["CLOSED_TEMPORARILY", None])
+def test_anything_else_changes_nothing(scheduler, db, places, status):
+    places["place-a"] = places["place-b"] = status
+
+    scheduler.check_locations()
+
+    db.setLocationClosedDown.assert_not_called()
+
+
+def test_one_google_error_does_not_end_the_check(scheduler, db, places):
+    scheduler.helper.google.getBusinessStatus.side_effect = [
+        RuntimeError("quota"),
+        "OPERATIONAL",
+    ]
+
+    scheduler.check_locations()
+
+    db.setLocationClosedDown.assert_called_once_with(2, False)
+
+
+def test_the_check_only_runs_on_the_first_of_the_month(scheduler, monkeypatch):
+    check = MagicMock()
+    monkeypatch.setattr(scheduler, "check_locations", check)
+    today = MagicMock()
+    monkeypatch.setattr("leistungsbot.BotScheduler.datetime", today)
+
+    today.now.return_value = datetime(2026, 8, 2)
+    scheduler.check_locations_monthly()
+    check.assert_not_called()
+
+    today.now.return_value = datetime(2026, 8, 1)
+    scheduler.check_locations_monthly()
+    check.assert_called_once_with()

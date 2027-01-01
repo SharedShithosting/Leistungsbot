@@ -71,9 +71,7 @@ def test_publishing_stores_a_zusatz_leistungstag(app, db):
     support.send_command(app, "/zusatzpoll")
     support.send_command(app, "Bar A")
     support.pick_calendar_date(app, next_weekday(4))
-    token = support.callback_payloads(support.last_markup(app))[-1][
-        "🍻publish"
-    ]
+    token = support.callback_payloads(support.last_markup(app))[-1]["🍻publish"]
 
     support.press(app, {"🍻publish": token})
 

@@ -31,9 +31,7 @@ class PollLifecycleHandlers:
     #: button per open leistungstag, and telegram rejects a `reply_markup`
     #: with zero of them - so /sendreminder and /closepoll did not merely
     #: look unhelpful, they reported an api error. See #15.
-    NO_OPEN_POLL = (
-        "Do gibts kan offenen Poll. Mach zerst amoi an mit /leistungspoll."
-    )
+    NO_OPEN_POLL = "Do gibts kan offenen Poll. Mach zerst amoi an mit /leistungspoll."
 
     def ask_which_poll(self, message, question: str) -> bool:
         """! Asks which of the open polls to act on
@@ -94,11 +92,9 @@ class PollLifecycleHandlers:
                 # print(f'Date: {target_date}')
 
                 if target_date is not None:
-                    successful = (
-                        self.try_remind_to_leistungstag_on_a_specific_date(
-                            message,
-                            target_date,
-                        )
+                    successful = self.try_remind_to_leistungstag_on_a_specific_date(
+                        message,
+                        target_date,
                     )
                     if not successful:
                         self.ask_which_poll(message, REMIND_QUESTION)

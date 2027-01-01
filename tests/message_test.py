@@ -98,8 +98,6 @@ def test_nothing_is_sent_before_the_poll_is_chosen(app):
     leistungschat_calls = [
         args
         for name, args, _ in app.outbox
-        if name == "send_message"
-        and args
-        and args[0] == support.LEISTUNGSCHAT_ID
+        if name == "send_message" and args and args[0] == support.LEISTUNGSCHAT_ID
     ]
     assert leistungschat_calls == []

@@ -13,6 +13,7 @@ from datetime import datetime
 
 from leistungsbot import leistungs_config as lc
 from leistungsbot.BotHelper import LeistungsTyp
+from leistungsbot.BotHelper import is_scratch_id
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
 from leistungsbot.states import LeistungsState
 
@@ -38,6 +39,25 @@ ADMIN_CALLBACKS = frozenset(
         "open_hours_checked",
     },
 )
+
+
+def names_a_scratch_file(cmd: str, val) -> bool:
+    """! Whether a button that needs a scratch file carries a possible one
+
+    True for every other button. See `is_scratch_id`.
+    """
+    if cmd == "publish":
+        return is_scratch_id(val)
+    if cmd not in ("search", "select"):
+        return True
+    return (
+        isinstance(val, list)
+        and len(val) == 2
+        and is_scratch_id(val[0])
+        and type(val[1]) is int
+        # -1 is "not my location", which only `select` offers
+        and val[1] >= (-1 if cmd == "select" else 0)
+    )
 
 
 class CallbackHandlers:
@@ -100,6 +120,9 @@ class CallbackHandlers:
                 call,
             ):
                 # the keyboard stays: somebody who may press it still can
+                return
+            if not names_a_scratch_file(cmd, val):
+                self.bot.reply_to(call.message, "Den Knopf kenn i ned.")
                 return
             if cmd == "search":
                 self.helper.approve_location(

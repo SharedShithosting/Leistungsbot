@@ -289,8 +289,7 @@ class CalendarSync:
                 return self.calendar.existing_events()
         except Exception:
             logging.exception(
-                "calendar: could not read what is already there, "
-                "writing everything",
+                "calendar: could not read what is already there, " "writing everything",
             )
             return {}
 
@@ -318,9 +317,7 @@ class CalendarSync:
         rank the locations, so the "Bewertung" line is an interface:
         changing how it is spelled breaks bestenliste.js in leistungs-site.
         """
-        lines = [
-            value for value in (info.get("phone"), info.get("url")) if value
-        ]
+        lines = [value for value in (info.get("phone"), info.get("url")) if value]
         average, count = self.db.getLocationRating(leistungstag["location"])
         if count:
             voices = "Stimme" if count == 1 else "Stimmen"

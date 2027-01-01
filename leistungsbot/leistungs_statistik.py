@@ -140,9 +140,7 @@ def attendance(rows) -> Attendance:
         leistungstage=len(leistungstage),
         average=people / len(leistungstage) if leistungstage else 0,
         biggest=(
-            (biggest["name"], biggest["date"], biggest["people"])
-            if biggest
-            else None
+            (biggest["name"], biggest["date"], biggest["people"]) if biggest else None
         ),
         regulars=[(row["name"], row["times"]) for row in regulars],
     )

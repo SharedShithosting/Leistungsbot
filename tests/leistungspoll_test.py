@@ -118,10 +118,7 @@ def test_open_location_goes_straight_to_the_dry_run(app, db, google):
 
     support.assert_no_dev_error(app)
     google.checkOpenHours.assert_called_once()
-    assert (
-        google.checkOpenHours.call_args.args[0]
-        == LOCATION_A["google-place-id"]
-    )
+    assert google.checkOpenHours.call_args.args[0] == LOCATION_A["google-place-id"]
 
     venue = app.bot.send_venue.call_args
     assert venue.kwargs["title"] == LOCATION_A["name"]
@@ -195,16 +192,13 @@ def test_publishing_stores_the_leistungstag(app, db):
 
     support.assert_no_dev_error(app)
     db.addLeistungsTag.assert_called_once()
-    date, location, poll_id, venue_id, type_ = (
-        db.addLeistungsTag.call_args.args
-    )
+    date, location, poll_id, venue_id, type_ = db.addLeistungsTag.call_args.args
     assert location == "Bar A"
     assert poll_id == POLL_MESSAGE_ID
     assert venue_id == VENUE_MESSAGE_ID
     assert type_ == int(LeistungsTyp.NORMAL)
     assert date.weekday() == 1
 
-    db.setLocationVisitedState.assert_called_once_with("Bar A", True)
     app.bot.pin_chat_message.assert_called_once_with(
         support.LEISTUNGSCHAT_ID,
         POLL_MESSAGE_ID,

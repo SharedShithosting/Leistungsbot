@@ -89,10 +89,7 @@ MEMBERS = [
 def tuesdays_around(today: date, past: int, future: int) -> list[date]:
     """`past` tuesdays before today and `future` after, oldest first."""
     tuesday = today - timedelta(days=(today.weekday() - 1) % 7)
-    return [
-        tuesday + timedelta(weeks=offset)
-        for offset in range(-past, future + 1)
-    ]
+    return [tuesday + timedelta(weeks=offset) for offset in range(-past, future + 1)]
 
 
 def build(path: Path, seed: int) -> dict[str, int]:
