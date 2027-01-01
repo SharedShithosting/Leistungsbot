@@ -551,7 +551,7 @@ function manage(leistungstag, places) {
   const path = `/admin/leistungstage/${leistungstag.key}`;
   const past = leistungstag.date < localDay(new Date());
   const press = onlyOnce();
-  const act = async (method, suffix, body) => {
+  const act = async (method, suffix, body, press) => {
     toast((await api(method, path + suffix, body, press)).done);
     await openTab("admin");
   };
@@ -590,7 +590,7 @@ function manage(leistungstag, places) {
               "Erinnern",
               async () => {
                 if (await ask("Erinnern?", h("p", {}, "Wer nu ned obgstimmt hot, wird im Leistungschat erwähnt."), [["yes", "Erinnern"]]))
-                  await act("POST", "/remind");
+                  await act("POST", "/remind", undefined, press);
               },
               "quiet",
             ),
@@ -746,10 +746,18 @@ async function pay(member, year, draw) {
   // it is written down, whether the list can be loaded or not
   const redraw = () => draw().catch(() => toast("De Listn is nimma aktuell, moch s' numoi auf.", true));
   await redraw();
-  const mistake = await ask(done, h("p", {}, "Passt des so?"), [["undo", "Des woa a Irrtum", "bad"], ["ok", "Passt"]]);
-  if (mistake === "undo") {
-    toast((await api("DELETE", `/admin/fees/${payment}`)).done);
+  const mistaken = () => ask(done, h("p", {}, "Passt des so?"), [["undo", "Des woa a Irrtum", "bad"], ["ok", "Passt"]]);
+  // only here it can be taken back, so this stays until that has worked
+  while ((await mistaken()) === "undo") {
+    try {
+      toast((await api("DELETE", `/admin/fees/${payment}`)).done);
+    } catch (error) {
+      toast(error.message, true);
+      // 404: it did work, only the answer got lost
+      if (error.status !== 404) continue;
+    }
     await redraw();
+    return;
   }
 }
 
