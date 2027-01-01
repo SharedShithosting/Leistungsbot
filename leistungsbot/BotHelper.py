@@ -19,7 +19,6 @@ from datetime import date
 from datetime import datetime
 from datetime import time
 from datetime import timedelta
-from enum import IntEnum
 from pathlib import Path
 
 import telebot
@@ -40,6 +39,8 @@ from leistungsbot import vorschlag
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_db import LeistungsDB
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
+from leistungsbot.rows import Leistungstag
+from leistungsbot.rows import LeistungsTyp
 from leistungsbot.testbot import MAX_CALLBACK_DATA
 
 #: What a leistungstag's poll offers. A vote arrives as positions in this
@@ -72,13 +73,6 @@ def is_scratch_id(value) -> bool:
     the client sent, and it ends up in a path and in `pickle.load` (#106).
     """
     return type(value) is int and value in SCRATCH_IDS
-
-
-class LeistungsTyp(IntEnum):
-    NORMAL = 1
-    KONKURENZ = 2
-    ZUSATZ = 3
-    JAHRES = 4
 
 
 class Helper:
@@ -238,9 +232,9 @@ class Helper:
             if "message is not modified" not in error.description:
                 raise
 
-    def reserved_button(self, leistungstag: dict):
+    def reserved_button(self, leistungstag: Leistungstag):
         """! Carries the location too, which a /switcheroo may change"""
-        value = [leistungstag["key"], leistungstag["location"]]
+        value = [leistungstag.key, leistungstag.location]
         return self.buttons([("✅ reserviert", {"🍻reserved": value})])
 
     def edit_buttons(self, message, markup) -> None:
@@ -309,31 +303,31 @@ class Helper:
         buttons.append(("Fertig", {"🍻noshow_done": event}))
         return self.buttons(buttons)
 
-    def ask_who_came(self, chat_id, leistungstag: dict) -> None:
-        name = self.db.getLocationName(leistungstag["location"])
-        day = leistungstag["date"].strftime(self.dateformat)
+    def ask_who_came(self, chat_id, leistungstag: Leistungstag) -> None:
+        name = self.db.getLocationName(leistungstag.location)
+        day = leistungstag.date.strftime(self.dateformat)
         self.bot.send_message(
             chat_id,
             f"Wer woa am {day} in {name} wirklich do? Druck auf jedn, "
             "der zuagsogt hot und ned kumma is. Woan olle do, "
             "brauchst nix tuan.",
-            reply_markup=self.attendance_keyboard(leistungstag["key"]),
+            reply_markup=self.attendance_keyboard(leistungstag.key),
         )
 
-    def remind(self, leistungstag: dict, text: str) -> bool:
+    def remind(self, leistungstag: Leistungstag, text: str) -> bool:
         """! Reminds the leistungschat of a poll
 
         @returns Whether there was anybody left to remind
         """
         # a closed poll has nobody left who could still vote
-        if not leistungstag.get("closed"):
+        if not leistungstag.closed:
             text = mentions.reminder(self.db, leistungstag, text)
         if text is None:
             return False
         self.bot.send_message(
             lc.config["leistungschat_id"],
             text,
-            reply_to_message_id=leistungstag["poll_id"],
+            reply_to_message_id=leistungstag.poll_id,
             parse_mode=mentions.PARSE_MODE,
         )
         return True
@@ -353,11 +347,11 @@ class Helper:
             [
                 (
                     (
-                        f"{location['name']} ({location['votes']} 👍)"
-                        if location["votes"]
-                        else location["name"]
+                        f"{location.name} ({location.votes} 👍)"
+                        if location.votes
+                        else location.name
                     ),
-                    {"🍻location": location["key"]},
+                    {"🍻location": location.key},
                 )
                 for location in self.db.getWishlist()
             ],
@@ -382,11 +376,10 @@ class Helper:
             picks = vorschlag.roll(candidates)
         else:
             latest = self.db.getLatest()
-            last = latest and self.db.getLocationInfoByKey(latest["location"])
+            last = latest and self.db.getLocationInfoByKey(latest.location)
             picks = vorschlag.suggest(candidates, last)
         buttons = [
-            (f"💡 {c['name']}", {"🍻suggest": [c["key"], int(type)]})
-            for c in picks
+            (f"💡 {c.name}", {"🍻suggest": [c.key, int(type)]}) for c in picks
         ]
         if len(candidates) > len(picks):
             buttons.append(("🎲 Wos aundas", {"🍻suggest_more": int(type)}))
@@ -397,13 +390,13 @@ class Helper:
         if leistungstage:
             for leistungstag in leistungstage:
                 callback_key = (
-                    "🍻closed" if leistungstag["closed"] == 1 else "🍻open"
+                    "🍻closed" if leistungstag.closed == 1 else "🍻open"
                 )
                 markup.add(
                     InlineKeyboardButton(
-                        self.db.getLocationName(leistungstag["location"]),
+                        self.db.getLocationName(leistungstag.location),
                         callback_data=json.dumps(
-                            {callback_key: leistungstag["key"]},
+                            {callback_key: leistungstag.key},
                         ),
                     ),
                 )
@@ -531,12 +524,12 @@ class Helper:
             name = (
                 str(i + 1)
                 + "."
-                + str(self.db.getLocationName(history[i]["location"]))
+                + str(self.db.getLocationName(history[i].location))
             )
             markup.add(
                 InlineKeyboardButton(
                     name,
-                    callback_data=json.dumps({key: history[i]["key"]}),
+                    callback_data=json.dumps({key: history[i].key}),
                 ),
             )
         return markup
@@ -696,10 +689,10 @@ class Helper:
         info = self.db.getLocationInfo(location)
         venue_id = self.bot.send_venue(
             chat_id,
-            latitude=info["lat"],
-            longitude=info["lng"],
-            title=info["name"],
-            address=info["address"],
+            latitude=info.lat,
+            longitude=info.lng,
+            title=info.name,
+            address=info.address,
         )
         count = self.db.getHistoryCount(type)
         count = count + 1 if count else 1
@@ -869,37 +862,34 @@ class Helper:
             res += "🌘"
         return res.ljust(5, "🌑")
 
-    def title_of(self, leistungstag: dict) -> str:
+    def title_of(self, leistungstag: Leistungstag) -> str:
         """! What a leistungstag is called, with its number"""
         kind = {
             LeistungsTyp.KONKURENZ: "Konkurrenz Leistungstag",
             LeistungsTyp.ZUSATZ: "Leistungstag Zusatztermin",
             LeistungsTyp.JAHRES: "Jahresleistungstag",
-        }.get(leistungstag["type"], "Leistungstag")
+        }.get(leistungstag.type, "Leistungstag")
         return (
             f"{kind} {self.db.getLeistungstagNumber(leistungstag)}: "
-            f"{self.db.getLocationName(leistungstag['location'])}, "
-            f"{leistungstag['date'].strftime(self.dateformat)}"
+            f"{self.db.getLocationName(leistungstag.location)}, "
+            f"{leistungstag.date.strftime(self.dateformat)}"
         )
 
     def send_history_info(self, chat_id, leistungstag_key: int):
         ld = self.db.getLeistungstag(leistungstag_key)
-        info = self.db.getLocationInfoByKey(ld["location"])
-        rating = self.db.getAvgLocationRating(info["name"])
+        info = self.db.getLocationInfoByKey(ld.location)
+        rating = self.db.getAvgLocationRating(info.name)
 
-        message = (
-            f"""*{self.escape_markdown(info.get('name'))}*"""
-            + self.escape_markdown(
-                f"""
-{ld['date'].strftime(self.dateformat)}
+        message = f"""*{self.escape_markdown(info.name)}*""" + self.escape_markdown(
+            f"""
+{ld.date.strftime(self.dateformat)}
 {self.get_stars(rating)}
-{info.get('address')}
-{info.get('phone')}
-{info.get('url')}""",
-            )
+{info.address}
+{info.phone}
+{info.url}""",
         )
 
-        criteria = self.db.getCriteriaRatings(ld["location"])
+        criteria = self.db.getCriteriaRatings(ld.location)
         for name in kriterien.in_order(criteria):
             message += self.escape_markdown(
                 f"\n{name}: {criteria[name][0]:.2f}",
@@ -925,41 +915,35 @@ class Helper:
 
     def send_location_info2(self, chat_id, location_key: int):
         info = self.db.getLocationInfoByKey(location_key)
-        self.send_location_info(chat_id, info["google-place-id"])
+        self.send_location_info(chat_id, info.place_id)
 
-        message = (
-            f"""*{self.escape_markdown(info.get('name'))}*"""
-            + self.escape_markdown(
-                f"""
-{info.get('address')}
-{info.get('phone')}
-{info.get('url')}""",
-            )
+        message = f"""*{self.escape_markdown(info.name)}*""" + self.escape_markdown(
+            f"""
+{info.address}
+{info.phone}
+{info.url}""",
         )
         self.bot.send_message(
             chat_id,
             message,
             parse_mode="MarkdownV2",
             reply_markup=(
-                None if info["visited"] else self.upvote_button(location_key)
+                None if info.visited else self.upvote_button(location_key)
             ),
         )
 
     def send_purge_info(self, chat_id, leistungstag_key: int):
         ld = self.db.getLeistungstag(leistungstag_key)
-        info = self.db.getLocationInfoByKey(ld["location"])
-        rating = self.db.getAvgLocationRating(info["name"])
+        info = self.db.getLocationInfoByKey(ld.location)
+        rating = self.db.getAvgLocationRating(info.name)
 
-        message = (
-            f"""*{self.escape_markdown(info.get('name'))}*"""
-            + self.escape_markdown(
-                f"""
-{ld['date'].strftime(self.dateformat)}
+        message = f"""*{self.escape_markdown(info.name)}*""" + self.escape_markdown(
+            f"""
+{ld.date.strftime(self.dateformat)}
 {self.get_stars(rating)}
-{info.get('address')}
-{info.get('phone')}
-{info.get('url')}""",
-            )
+{info.address}
+{info.phone}
+{info.url}""",
         )
 
         self.bot.send_message(
@@ -975,14 +959,14 @@ class Helper:
         try:
             res = self.bot.delete_message(
                 lc.config["leistungschat_id"],
-                ld["poll_id"],
+                ld.poll_id,
             )
         except BaseException:
             pass
         try:
             res &= self.bot.delete_message(
                 lc.config["leistungschat_id"],
-                ld["venue_id"],
+                ld.venue_id,
             )
         except BaseException:
             pass
@@ -1085,7 +1069,7 @@ class Helper:
     ):
         place_info = self.db.getLocationInfo(location)
         return self.google.checkOpenHours(
-            place_info["google-place-id"],
+            place_info.place_id,
             date,
             time,
         )

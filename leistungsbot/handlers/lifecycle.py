@@ -214,7 +214,7 @@ class PollLifecycleHandlers:
             )
             return
 
-        print(f'Location {lt["location"]}')
+        print(f"Location {lt.location}")
 
         self.context_of(message).leistungstag = lt
 
@@ -270,21 +270,21 @@ class PollLifecycleHandlers:
         else:
             lt = context.leistungstag
             self.helper.db.switchLeistungstagLocation(
-                lt["key"],
-                lt["location"],
-                info["key"],
+                lt.key,
+                lt.location,
+                info.key,
             )
             self.helper.log_action(
                 message.from_user,
                 "switcheroo",
-                lt["key"],
-                old=self.helper.db.getLocationName(lt["location"]),
-                new=info["name"],
+                lt.key,
+                old=self.helper.db.getLocationName(lt.location),
+                new=info.name,
             )
 
             self.bot.send_message(
                 message.chat.id,
-                f"Ok, donn gemma am {lt['date'].strftime('%d.%m.%Y')} ins {info['name']}",
+                f"Ok, donn gemma am {lt.date.strftime('%d.%m.%Y')} ins {info.name}",
             )
             self.bot.delete_state(message.from_user.id, message.chat.id)
 
@@ -362,14 +362,14 @@ class PollLifecycleHandlers:
         try:
             self.bot.stop_poll(
                 lc.config["leistungschat_id"],
-                leistungstag["poll_id"],
+                leistungstag.poll_id,
             )
         except BaseException:
             pass
         try:
             self.bot.unpin_chat_message(
                 lc.config["leistungschat_id"],
-                leistungstag["poll_id"],
+                leistungstag.poll_id,
             )
         except BaseException:
             pass
@@ -377,7 +377,7 @@ class PollLifecycleHandlers:
             self.bot.send_message(
                 lc.config["leistungschat_id"],
                 "Schluss, aus, vorbei die Wahl is glaufen und für de de abgstimmt haben is a Platzerl reserviert.",
-                reply_to_message_id=leistungstag["poll_id"],
+                reply_to_message_id=leistungstag.poll_id,
             )
             self.bot.send_message(
                 message.chat.id,
@@ -441,7 +441,7 @@ class PollLifecycleHandlers:
         leistungstage = self.helper.db.getLeistungstageByDate(target_date)
         # print(f'Leistungstage: {leistungstage}')
 
-        if leistungstage is None:
+        if not leistungstage:
             self.bot.send_message(
                 message.chat.id,
                 "An dem Tog is ka Leistungstog. Suach da wos ondares aus ...",
@@ -451,15 +451,15 @@ class PollLifecycleHandlers:
         if len(leistungstage) == 1:
             leistunstag = leistungstage[0]
             location_name = self.helper.db.getLocationName(
-                leistunstag["location"],
+                leistunstag.location,
             )
 
-            if leistunstag["closed"] == 1:
+            if leistunstag.closed == 1:
                 self.bot.reply_to(
                     message,
                     f"Leistungstag an dem Tog is bei {location_name}, aber da Poll is scho geclosed. Willst wirklich on den reminden?",
                     reply_markup=self.helper.confirm_leistungstag_button(
-                        leistunstag["key"],
+                        leistunstag.key,
                     ),
                 )
             else:
@@ -467,7 +467,7 @@ class PollLifecycleHandlers:
                     message,
                     f"Leistungstag an dem Tog is bei {location_name}. Willst on den reminden?",
                     reply_markup=self.helper.confirm_leistungstag_button(
-                        leistunstag["key"],
+                        leistunstag.key,
                     ),
                 )
 

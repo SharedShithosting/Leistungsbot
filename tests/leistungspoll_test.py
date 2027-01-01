@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from datetime import datetime
 from unittest.mock import MagicMock
@@ -100,10 +101,10 @@ def test_unknown_location_is_offered_for_adding(app, db):
 
 
 def test_visited_location_warns_but_continues(app, db):
-    db.getLocationInfo.side_effect = lambda name: {
-        **LOCATION_A,
-        "visited": True,
-    }
+    db.getLocationInfo.side_effect = lambda name: replace(
+        LOCATION_A,
+        visited=True,
+    )
 
     support.send_command(app, "/leistungspoll")
     support.send_command(app, "Bar A")
@@ -121,14 +122,11 @@ def test_open_location_goes_straight_to_the_dry_run(app, db, google):
 
     support.assert_no_dev_error(app)
     google.checkOpenHours.assert_called_once()
-    assert (
-        google.checkOpenHours.call_args.args[0]
-        == LOCATION_A["google-place-id"]
-    )
+    assert google.checkOpenHours.call_args.args[0] == LOCATION_A.place_id
 
     venue = app.bot.send_venue.call_args
-    assert venue.kwargs["title"] == LOCATION_A["name"]
-    assert venue.kwargs["latitude"] == LOCATION_A["lat"]
+    assert venue.kwargs["title"] == LOCATION_A.name
+    assert venue.kwargs["latitude"] == LOCATION_A.lat
 
     poll = app.bot.send_poll.call_args
     # getHistoryCount is 41, so this is number 42

@@ -38,6 +38,8 @@ from time import sleep
 
 from leistungsbot import leistungs_config as lc
 from leistungsbot.leistungs_db import Change
+from leistungsbot.rows import Leistungstag
+from leistungsbot.rows import Location
 
 #: When a leistungstag starts and how long it lasts. The same evening the
 #: `events` view in schema.sql describes, kept in one place on purpose:
@@ -171,7 +173,7 @@ class CalendarSync:
         #: client is not made for two threads at once either.
         self.lock = threading.Lock()
 
-    def on_change(self, change: Change, leistungstag: dict) -> None:
+    def on_change(self, change: Change, leistungstag: Leistungstag) -> None:
         """! Reacts to one write to the `leistungstag` table
 
         @param change What happened to it
@@ -181,11 +183,11 @@ class CalendarSync:
         try:
             with self.lock:
                 if change is Change.REMOVED:
-                    self.calendar.remove_event(event_uid(leistungstag["key"]))
+                    self.calendar.remove_event(event_uid(leistungstag.key))
                     return
                 # as it is by now, which after waiting for the lock may not
                 # be what was announced
-                leistungstag = self.db.getLeistungstag(leistungstag["key"])
+                leistungstag = self.db.getLeistungstag(leistungstag.key)
                 if leistungstag is None:
                     return
                 if change is Change.CREATED:
@@ -196,7 +198,7 @@ class CalendarSync:
             logging.exception(
                 "calendar: %s of leistungstag %s failed",
                 change.name.lower(),
-                leistungstag.get("key"),
+                leistungstag.key,
             )
 
     def backfill(self) -> int:
@@ -246,7 +248,7 @@ class CalendarSync:
                 with self.lock:
                     # it may have changed since the pass began
                     leistungstag = self.db.getLeistungstag(
-                        leistungstag["key"],
+                        leistungstag.key,
                     )
                     if leistungstag is None:
                         continue
@@ -295,38 +297,38 @@ class CalendarSync:
             )
             return {}
 
-    def event_for(self, leistungstag: dict) -> CalendarEvent:
+    def event_for(self, leistungstag: Leistungstag) -> CalendarEvent:
         """! The calendar entry a row of the `leistungstag` table describes"""
-        info = self.db.getLocationInfoByKey(leistungstag["location"]) or {}
-        start = datetime.combine(leistungstag["date"], EVENT_START)
-        title = TITLES.get(leistungstag["type"], DEFAULT_TITLE)
-        name = info.get("name", "")
+        info = self.db.getLocationInfoByKey(leistungstag.location)
+        start = datetime.combine(leistungstag.date, EVENT_START)
+        title = TITLES.get(leistungstag.type, DEFAULT_TITLE)
+        name = info.name if info else ""
 
         return CalendarEvent(
-            uid=event_uid(leistungstag["key"]),
+            uid=event_uid(leistungstag.key),
             summary=f"{title}: {name}" if name else title,
             start=start,
             end=start + EVENT_DURATION,
-            location=info.get("address", ""),
+            location=info.address if info else "",
             description=self.description(leistungstag, info),
             timezone=self.timezone,
         )
 
-    def description(self, leistungstag: dict, info: dict) -> str:
+    def description(
+        self, leistungstag: Leistungstag, info: Location | None
+    ) -> str:
         """! The body of the entry: how to reach the place, and the poll
 
         The website reads the rating back out of the public calendar to
         rank the locations, so the "Bewertung" line is an interface:
         changing how it is spelled breaks bestenliste.js in leistungs-site.
         """
-        lines = [
-            value for value in (info.get("phone"), info.get("url")) if value
-        ]
-        average, count = self.db.getLocationRating(leistungstag["location"])
+        lines = [v for v in (info.phone, info.url) if v] if info else []
+        average, count = self.db.getLocationRating(leistungstag.location)
         if count:
             voices = "Stimme" if count == 1 else "Stimmen"
             lines.append(f"Bewertung: {average:.2f}/5 ({count} {voices})")
-        if not leistungstag["closed"]:
+        if not leistungstag.closed:
             lines.append("Die Abstimmung läuft noch.")
         return "\n".join(lines)
 

@@ -148,15 +148,13 @@ def test_a_test_poll_takes_votes(testing):
     publish(testing)
     copy = testing.sandboxes[ME].helper.db
     (poll,) = [
-        t
-        for t in copy.getLeistungsTags()
-        if t["telegram_poll_id"] != "real-poll"
+        t for t in copy.getLeistungsTags() if t.telegram_poll_id != "real-poll"
     ]
 
     testing.bot.process_new_poll_answer(
         [
             SimpleNamespace(
-                poll_id=poll["telegram_poll_id"],
+                poll_id=poll.telegram_poll_id,
                 user=SimpleNamespace(id=ME, full_name="Alma"),
                 voter_chat=None,
                 option_ids=[0],
@@ -165,15 +163,15 @@ def test_a_test_poll_takes_votes(testing):
     )
     settle(testing)
 
-    assert len(copy.getParticipants(poll["key"])) == 1
+    assert len(copy.getParticipants(poll.key)) == 1
 
 
 def test_closing_a_test_poll_closes_the_one_in_the_private_chat(testing):
     publish(testing)
     (sent,) = [
-        t["poll_id"]
+        t.poll_id
         for t in testing.sandboxes[ME].helper.db.getLeistungsTags()
-        if t["poll_id"] != 555
+        if t.poll_id != 555
     ]
     say(testing, "/closepoll")
     push(testing, buttons(testing)["Bar B"])
@@ -200,7 +198,7 @@ def test_a_real_poll_is_only_closed_in_the_copy(testing):
         for _args, kw in calls(testing, "send_message")
     )
     copy = testing.sandboxes[ME].helper.db
-    assert copy.getLeistungsTags()[0]["closed"] == 1
+    assert copy.getLeistungsTags()[0].closed == 1
 
 
 def test_purging_a_real_poll_deletes_no_message(testing):

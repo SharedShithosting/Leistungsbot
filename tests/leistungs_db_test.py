@@ -128,12 +128,12 @@ def test_a_location_round_trips(db):
     key = add_location(db)
 
     info = db.getLocationInfo("Bar A")
-    assert info["key"] == key
-    assert info["name"] == "Bar A"
-    assert info["google-place-id"] == "place-a"
-    assert info["address"] == "Adresse A"
-    assert info["lat"] == 48.3
-    assert info["visited"] == 0
+    assert info.key == key
+    assert info.name == "Bar A"
+    assert info.place_id == "place-a"
+    assert info.address == "Adresse A"
+    assert info.lat == 48.3
+    assert info.visited == 0
     assert db.getLocationInfoByKey(key) == info
 
 
@@ -175,10 +175,10 @@ def test_purging_one_of_two_visits_leaves_the_location_visited(db):
     second = add_leistungstag(db, poll_id=2)
 
     db.removeLeistungstag(first)
-    assert db.getLocationInfoByKey(key)["visited"] == 1
+    assert db.getLocationInfoByKey(key).visited == 1
 
     db.removeLeistungstag(second)
-    assert db.getLocationInfoByKey(key)["visited"] == 0
+    assert db.getLocationInfoByKey(key).visited == 0
 
 
 def test_a_closed_down_location_is_not_offered(db):
@@ -186,7 +186,7 @@ def test_a_closed_down_location_is_not_offered(db):
 
     db.setLocationClosedDown(key, True)
     assert db.getVirgineLocations() is None
-    assert [row["closed_down"] for row in db.getLocations()] == [1]
+    assert [row.closed_down for row in db.getLocations()] == [1]
 
     db.setLocationClosedDown(key, False)
     assert db.getVirgineLocations() == [["Bar A", key]]
@@ -257,10 +257,10 @@ def test_a_leistungstag_round_trips(db):
     key = add_leistungstag(db)
 
     lt = db.getLeistungstag(key)
-    assert lt["location"] == 1
-    assert lt["poll_id"] == 555
-    assert lt["type"] == int(LeistungsTyp.NORMAL)
-    assert lt["closed"] == 0
+    assert lt.location == 1
+    assert lt.poll_id == 555
+    assert lt.type == int(LeistungsTyp.NORMAL)
+    assert lt.closed == 0
 
 
 def test_the_date_comes_back_as_a_date(db):
@@ -268,7 +268,7 @@ def test_the_date_comes_back_as_a_date(db):
     add_location(db)
     key = add_leistungstag(db, when=date(2026, 8, 4))
 
-    stored = db.getLeistungstag(key)["date"]
+    stored = db.getLeistungstag(key).date
 
     assert stored == date(2026, 8, 4)
     assert stored.strftime("%d.%m.%Y") == "04.08.2026"
@@ -278,7 +278,7 @@ def test_a_datetime_is_stored_as_the_day(db):
     add_location(db)
     key = add_leistungstag(db, when=datetime(2026, 8, 4, 19, 30))
 
-    assert db.getLeistungstag(key)["date"] == date(2026, 8, 4)
+    assert db.getLeistungstag(key).date == date(2026, 8, 4)
 
 
 def test_joined_comes_back_as_a_datetime(db):
@@ -296,7 +296,7 @@ def test_closing_moves_it_between_the_lists(db):
 
     db.closeLeistungstag(key)
 
-    assert db.getOpenLeistungsTag() is None
+    assert db.getOpenLeistungsTag() == []
     assert len(db.getClosedLeistungsTag()) == 1
 
 
@@ -305,7 +305,7 @@ def test_by_date_finds_it(db):
     add_leistungstag(db, when=date(2026, 8, 4))
 
     assert len(db.getLeistungstageByDate(date(2026, 8, 4))) == 1
-    assert db.getLeistungstageByDate(date(2026, 8, 5)) is None
+    assert db.getLeistungstageByDate(date(2026, 8, 5)) == []
 
 
 def test_history_is_ordered_and_limited(db):
@@ -316,7 +316,7 @@ def test_history_is_ordered_and_limited(db):
 
     history = db.getHistory(LeistungsTyp.NORMAL, 2)
 
-    assert [lt["date"] for lt in history] == [
+    assert [lt.date for lt in history] == [
         date(2026, 8, 11),
         date(2026, 8, 18),
     ]
@@ -331,7 +331,7 @@ def test_before_filters_by_date(db):
 
     past = db.getLeistungsTags(before=datetime(2026, 8, 20, 12, 0))
 
-    assert [lt["date"] for lt in past] == [date(2026, 8, 4)]
+    assert [lt.date for lt in past] == [date(2026, 8, 4)]
 
 
 def test_the_types_are_kept_apart(db):
@@ -350,8 +350,8 @@ def test_the_latest_is_the_newest(db):
     add_leistungstag(db, when=date(2026, 8, 4), poll_id=1)
     add_leistungstag(db, when=date(2026, 9, 1), poll_id=2)
 
-    assert db.getLatest()["date"] == date(2026, 9, 1)
-    assert db.getMostRecentLeistungstag()["date"] == date(2026, 9, 1)
+    assert db.getLatest().date == date(2026, 9, 1)
+    assert db.getMostRecentLeistungstag().date == date(2026, 9, 1)
 
 
 def test_state_filters(db):
@@ -361,7 +361,7 @@ def test_state_filters(db):
     db.closeLeistungstag(closed_key)
 
     assert [
-        lt["key"] for lt in db.getLeistungsTags(state=LeistungsTagState.OPEN)
+        lt.key for lt in db.getLeistungsTags(state=LeistungsTagState.OPEN)
     ] == [
         open_key,
     ]
@@ -376,8 +376,8 @@ def test_leistungs_view_numbers_by_date(db):
     add_leistungstag(db, when=date(2026, 8, 11), poll_id=2)
     first = add_leistungstag(db, when=date(2026, 8, 4), poll_id=1)
 
-    assert db.getLeistungstagByNumber(1)["key"] == first
-    assert db.getLeistungstagByNumber(2)["date"] == date(2026, 8, 11)
+    assert db.getLeistungstagByNumber(1).key == first
+    assert db.getLeistungstagByNumber(2).date == date(2026, 8, 11)
     assert db.getLeistungstagByNumber(3) is None
 
 
@@ -386,7 +386,7 @@ def test_each_type_gets_its_own_numbering(db):
     add_leistungstag(db, type=LeistungsTyp.KONKURENZ, poll_id=1)
     normal = add_leistungstag(db, type=LeistungsTyp.NORMAL, poll_id=2)
 
-    assert db.getLeistungstagByNumber(1)["key"] == normal
+    assert db.getLeistungstagByNumber(1).key == normal
 
 
 def test_the_events_view_spans_the_evening(db):
@@ -411,10 +411,10 @@ def test_switching_moves_the_leistungstag(db):
 
     db.switchLeistungstagLocation(key, a, b)
 
-    assert db.getLeistungstag(key)["location"] == b
-    assert db.getLocationInfoByKey(b)["visited"] == 1
+    assert db.getLeistungstag(key).location == b
+    assert db.getLocationInfoByKey(b).visited == 1
     # the old one is free again, nothing else points at it
-    assert db.getLocationInfoByKey(a)["visited"] == 0
+    assert db.getLocationInfoByKey(a).visited == 0
 
 
 def test_a_location_still_in_use_stays_visited(db):
@@ -425,7 +425,7 @@ def test_a_location_still_in_use_stays_visited(db):
 
     db.switchLeistungstagLocation(key, a, b)
 
-    assert db.getLocationInfoByKey(a)["visited"] == 1
+    assert db.getLocationInfoByKey(a).visited == 1
 
 
 # ──────────────────────────────── participants ──────────────────────────────
@@ -526,8 +526,8 @@ def test_an_older_database_gets_the_new_columns(db, tmp_path):
     for _ in range(2):
         assert db.connect()
 
-    assert db.getLeistungstag(key)["telegram_poll_id"] is None
-    assert db.getLeistungstag(key)["poll_id"] == 555
+    assert db.getLeistungstag(key).telegram_poll_id is None
+    assert db.getLeistungstag(key).poll_id == 555
     db.mydb.execute(
         'UPDATE "leistungstag" SET "telegram_poll_id" = ?;',
         (POLL,),

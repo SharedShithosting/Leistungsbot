@@ -79,7 +79,7 @@ def test_dates_come_back_as_dates(seeded):
     leistungstage = db.getLeistungsTags()
 
     assert leistungstage
-    assert all(isinstance(lt["date"], date) for lt in leistungstage)
+    assert all(isinstance(lt.date, date) for lt in leistungstage)
 
 
 def test_there_are_open_and_closed_leistungstage(seeded):
@@ -102,10 +102,10 @@ def test_a_location_reads_back_whole(seeded):
     name = db.getVirgineLocations()[0][0]
     info = db.getLocationInfo(name)
 
-    assert info["address"]
-    assert info["url"]
-    assert isinstance(info["lat"], float)
-    assert isinstance(info["lng"], float)
+    assert info.address
+    assert info.url
+    assert isinstance(info.lat, float)
+    assert isinstance(info.lng, float)
 
 
 def test_the_scheduler_would_find_its_two_day_reminder(seeded):
@@ -116,7 +116,7 @@ def test_the_scheduler_would_find_its_two_day_reminder(seeded):
     wanted = (datetime.now() + timedelta(days=2)).date()
     open_ones = db.getOpenLeistungsTag()
 
-    assert any(lt["date"] == wanted for lt in open_ones)
+    assert any(lt.date == wanted for lt in open_ones)
 
 
 def test_the_scheduler_would_find_its_reservation_nag(seeded):
@@ -126,7 +126,7 @@ def test_the_scheduler_would_find_its_reservation_nag(seeded):
     wanted = (datetime.now() + timedelta(days=1)).date()
     open_ones = db.getOpenLeistungsTag()
 
-    assert any(lt["date"] == wanted for lt in open_ones)
+    assert any(lt.date == wanted for lt in open_ones)
 
 
 def test_the_same_seed_gives_the_same_database(seeder, tmp_path):

@@ -23,6 +23,7 @@ from telebot.handler_backends import StatesGroup
 
 if TYPE_CHECKING:
     from leistungsbot.BotHelper import PersistantLeistungsTagPoller
+    from leistungsbot.rows import Leistungstag
 
 
 class LeistungsState(StatesGroup):
@@ -61,7 +62,7 @@ class UserContext:
 
     poller: PersistantLeistungsTagPoller | None = None
     #: The one /switcheroo is moving
-    leistungstag: dict | None = None
+    leistungstag: Leistungstag | None = None
     #: The moons given so far, by leistungstag and criterion. Written down
     #: once they press the button that says so.
     ratings: dict[int, dict[str, int]] = field(default_factory=dict)

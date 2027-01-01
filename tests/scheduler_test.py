@@ -18,6 +18,7 @@ out, because a real one would keep ticking through the rest of the suite.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 from datetime import timedelta
 from unittest.mock import MagicMock
@@ -29,6 +30,9 @@ from leistungsbot import leistungs_config as lc
 from leistungsbot.BotHelper import Helper
 from leistungsbot.BotScheduler import Scheduler
 from tests import support
+from tests.fixtures import LOCATION_A
+from tests.fixtures import LOCATION_B
+from tests.fixtures import make_leistungstag
 
 
 @pytest.fixture
@@ -54,7 +58,7 @@ def scheduler(monkeypatch, db):
 
 
 def leistungstag(date, poll_id=555, location=1, key=1):
-    return {"date": date, "poll_id": poll_id, "location": location, "key": key}
+    return make_leistungstag(key, location, poll_id, date=date)
 
 
 # --- the registration itself -------------------------------------------
@@ -239,18 +243,8 @@ def test_a_failing_job_is_reported_and_keeps_its_schedule(scheduler, db):
 def places(scheduler, db, monkeypatch):
     monkeypatch.setattr("leistungsbot.BotScheduler.time.sleep", MagicMock())
     db.getLocations.return_value = [
-        {
-            "key": 1,
-            "name": "Bar A",
-            "google-place-id": "place-a",
-            "closed_down": 0,
-        },
-        {
-            "key": 2,
-            "name": "Bar B",
-            "google-place-id": "place-b",
-            "closed_down": 1,
-        },
+        LOCATION_A,
+        replace(LOCATION_B, closed_down=True),
     ]
     status = {"place-a": "OPERATIONAL", "place-b": "CLOSED_PERMANENTLY"}
     scheduler.helper.google.getBusinessStatus.side_effect = status.get

@@ -40,6 +40,8 @@ from leistungsbot.db_memories import MemoryTables
 from leistungsbot.db_payments import PaymentTables
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
+from leistungsbot.rows import Leistungstag
+from leistungsbot.rows import Location
 
 SCHEMA = Path(__file__).parent / "schema.sql"
 
@@ -110,7 +112,9 @@ class LeistungsDB(
         """! Hands `listener` every later change to the leistungstag table"""
         self.listeners.append(listener)
 
-    def announce(self, change: Change, leistungstag: dict | None) -> None:
+    def announce(
+        self, change: Change, leistungstag: Leistungstag | None
+    ) -> None:
         """! Tells the listeners about one write
 
         Swallows whatever a listener raises. The write has already happened,
@@ -126,7 +130,7 @@ class LeistungsDB(
                 logging.exception(
                     "a listener failed on %s of leistungstag %s",
                     change.name.lower(),
-                    leistungstag.get("key"),
+                    leistungstag.key,
                 )
 
     # ────────────────────────────── connection ──────────────────────────────
@@ -322,7 +326,7 @@ class LeistungsDB(
                 retry = False
             except sqlite3.IntegrityError:
                 location = self.getLocationInfo(name)
-                if location and location.get("google-place-id") == place_id:
+                if location and location.place_id == place_id:
                     retry = False
                     res = LeistungsReturnCodes.DB_DUPLICATE
                 else:
@@ -378,26 +382,16 @@ class LeistungsDB(
         )
         return self.convert(cursor.fetchall())
 
-    def getLocationInfo(self, location_name):
+    def getLocationInfo(self, location_name) -> Location | None:
         return self.getLocationInfoByKey(self.getLocationKey(location_name))
 
-    def getLocationInfoByKey(self, key: int):
-        cursor = self.cursor(dictionary=True)
-        cursor.execute('SELECT * FROM "locations" WHERE "key" = ?;', (key,))
-        info = self.convert(cursor.fetchone(), True)
-        if info:
-            # the column of that name is what older versions wrote
-            info["visited"] = cursor.execute(
-                f'SELECT {VISITED} FROM "locations" WHERE "key" = ?;',
-                (key,),
-            ).fetchone()[0]
-        return info
+    def getLocationInfoByKey(self, key: int) -> Location | None:
+        found = self.locations('WHERE "key" = ?', (key,))
+        return found[0] if found else None
 
-    def getLocations(self) -> list[dict]:
+    def getLocations(self) -> list[Location]:
         """! Every location, visited or not"""
-        cursor = self.cursor(dictionary=True)
-        cursor.execute('SELECT * FROM "locations" ORDER BY "name";')
-        return self.convert(cursor.fetchall()) or []
+        return self.locations('ORDER BY "name"')
 
     def setLocationClosedDown(self, key: int, closed_down: bool) -> None:
         """! Whether a location is out of business
@@ -430,12 +424,10 @@ class LeistungsDB(
 
     def announce_rating(self, location_key: int) -> None:
         """! The rating is part of what a listener says about a leistungstag"""
-        cursor = self.cursor(dictionary=True)
-        cursor.execute(
+        for leistungstag in self.leistungstage(
             'SELECT * FROM "leistungstag" WHERE "location" = ?;',
             (location_key,),
-        )
-        for leistungstag in self.convert(cursor.fetchall()) or []:
+        ):
             self.announce(Change.UPDATED, leistungstag)
 
     def rateByCriteria(
@@ -574,18 +566,23 @@ class LeistungsDB(
         self.announce(Change.CREATED, self.getLeistungstag(key))
         return key
 
-    def getLeistungstag(self, key: int):
-        cursor = self.cursor(dictionary=True)
-        cursor.execute('SELECT * FROM "leistungstag" WHERE "key" = ?;', (key,))
-        return self.convert(cursor.fetchone(), True)
+    def leistungstage(self, sql: str, values: tuple = ()) -> list:
+        """! Runs a query for whole rows of the table"""
+        rows = self.cursor(dictionary=True).execute(sql, values)
+        return [Leistungstag.from_row(row) for row in rows.fetchall()]
 
-    def getLeistungstageByDate(self, date: date):
-        cursor = self.cursor(dictionary=True)
-        cursor.execute(
+    def getLeistungstag(self, key: int) -> Leistungstag | None:
+        found = self.leistungstage(
+            'SELECT * FROM "leistungstag" WHERE "key" = ?;',
+            (key,),
+        )
+        return found[0] if found else None
+
+    def getLeistungstageByDate(self, date: date) -> list[Leistungstag]:
+        return self.leistungstage(
             'SELECT * FROM "leistungstag" WHERE DATE("date") = ?;',
             (date,),
         )
-        return self.convert(cursor.fetchall())
 
     def getLeistungsTagKeyPollId(self, poll_id: int):
         cursor = self.cursor()
@@ -637,16 +634,18 @@ class LeistungsDB(
             )
         self.announce(Change.REMOVED, leistungstag)
 
-    def getHistory(self, type: int = None, limit: int = 100):
-        cursor = self.cursor(dictionary=True)
+    def getHistory(
+        self,
+        type: int = None,
+        limit: int = 100,
+    ) -> list[Leistungstag]:
         where = 'WHERE "type" = ?' if type else ""
         values = (int(type), int(limit)) if type else (int(limit),)
-        cursor.execute(
+        return self.leistungstage(
             f'SELECT * FROM (SELECT * FROM "leistungstag" {where} '
             'ORDER BY "date" DESC LIMIT ?) ORDER BY "date";',
             values,
         )
-        return self.convert(cursor.fetchall())
 
     def getHistoryCount(self, type: int = None):
         cursor = self.cursor()
@@ -659,7 +658,11 @@ class LeistungsDB(
             cursor.execute('SELECT COUNT(*) FROM "leistungstag";')
         return self.convert(cursor.fetchone(), True)
 
-    def getLatest(self, type: int = None, state=LeistungsTagState.NONE):
+    def getLatest(
+        self,
+        type: int = None,
+        state=LeistungsTagState.NONE,
+    ) -> Leistungstag | None:
         results = self.getLeistungsTags(type, state, max_results=1)
         return results[0] if results else None
 
@@ -669,7 +672,7 @@ class LeistungsDB(
         state=LeistungsTagState.NONE,
         max_results: int = 0,
         before: datetime = None,
-    ):
+    ) -> list[Leistungstag]:
         conditions = []
         values: tuple = ()
 
@@ -689,22 +692,16 @@ class LeistungsDB(
             limit = "LIMIT ?"
             values += (max_results,)
 
-        cursor = self.cursor(dictionary=True)
-        cursor.execute(
+        return self.leistungstage(
             f'SELECT * FROM "leistungstag" {where} ORDER BY "date" DESC '
             f"{limit};",
             values,
         )
-        return self.convert(cursor.fetchall())
 
-    def getMostRecentLeistungstag(self) -> dict:
-        cursor = self.cursor(dictionary=True)
-        cursor.execute(
-            'SELECT * FROM "leistungstag" ORDER BY "date" DESC LIMIT 1;',
-        )
-        return self.convert(cursor.fetchone(), True)
+    def getMostRecentLeistungstag(self) -> Leistungstag | None:
+        return self.getLatest()
 
-    def getLeistungstagNumber(self, leistungstag: dict) -> int:
+    def getLeistungstagNumber(self, leistungstag: Leistungstag) -> int:
         """! The how manieth of its type it is"""
         return (
             self.cursor()
@@ -712,21 +709,21 @@ class LeistungsDB(
                 'SELECT COUNT(*) FROM "leistungstag" WHERE "type" = ? '
                 'AND ("date", "key") <= (?, ?);',
                 (
-                    leistungstag["type"],
-                    leistungstag["date"],
-                    leistungstag["key"],
+                    leistungstag.type,
+                    leistungstag.date,
+                    leistungstag.key,
                 ),
             )
             .fetchone()[0]
         )
 
-    def getLeistungstagByNumber(self, number: int) -> dict | None:
-        cursor = self.cursor(dictionary=True)
-        cursor.execute(
-            'SELECT * FROM "leistungs_view" WHERE "number" = ?;',
+    def getLeistungstagByNumber(self, number: int) -> Leistungstag | None:
+        found = self.leistungstage(
+            'SELECT * FROM "leistungstag" WHERE "key" = '
+            '(SELECT "key" FROM "leistungs_view" WHERE "number" = ?);',
             (number,),
         )
-        return self.convert(cursor.fetchone(), True)
+        return found[0] if found else None
 
     def switchLeistungstagLocation(
         self,
@@ -757,7 +754,7 @@ class LeistungsDB(
 
     def getLatestParticipants(self, type=None):
         latest = self.getLatest(type)
-        return self.getParticipants(latest["key"]) if latest else None
+        return self.getParticipants(latest.key) if latest else None
 
     def recordVote(
         self,

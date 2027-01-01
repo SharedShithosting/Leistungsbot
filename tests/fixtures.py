@@ -32,6 +32,8 @@ from leistungsbot.BotHelper import LeistungsTyp
 from leistungsbot.google_place import Openness
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_db import LeistungsDB
+from leistungsbot.rows import Leistungstag
+from leistungsbot.rows import Location
 from tests import support
 
 # Telegram api calls: everything that would hit the network.
@@ -69,29 +71,29 @@ POLL_MESSAGE_ID = 555
 TELEGRAM_POLL_ID = "5309876543210987654"
 VENUE_MESSAGE_ID = 554
 
-LOCATION_A = {
-    "key": 1,
-    "name": "Bar A",
-    "google-place-id": "place-a",
-    "lat": 48.3,
-    "lng": 14.28,
-    "address": "Adresse A",
-    "phone": "+43 1",
-    "url": "https://maps.example/a",
-    "visited": False,
-}
+LOCATION_A = Location(
+    key=1,
+    name="Bar A",
+    place_id="place-a",
+    lat=48.3,
+    lng=14.28,
+    address="Adresse A",
+    phone="+43 1",
+    url="https://maps.example/a",
+    visited=False,
+)
 
-LOCATION_B = {
-    "key": 2,
-    "name": "Bar B",
-    "google-place-id": "place-b",
-    "lat": 48.4,
-    "lng": 14.29,
-    "address": "Adresse B",
-    "phone": "+43 2",
-    "url": "https://maps.example/b",
-    "visited": False,
-}
+LOCATION_B = Location(
+    key=2,
+    name="Bar B",
+    place_id="place-b",
+    lat=48.4,
+    lng=14.29,
+    address="Adresse B",
+    phone="+43 2",
+    url="https://maps.example/b",
+    visited=False,
+)
 
 GOOGLE_CANDIDATES = [
     {
@@ -124,17 +126,16 @@ def make_leistungstag(
     closed: int = 0,
     type: int = int(LeistungsTyp.NORMAL),
     date=None,
-) -> dict:
-    """One row of the ``leistungstag`` table, as the db layer returns it."""
-    return {
-        "key": key,
-        "location": location,
-        "date": date or day(2026, 8, 4),
-        "poll_id": poll_id,
-        "venue_id": venue_id,
-        "closed": closed,
-        "type": type,
-    }
+) -> Leistungstag:
+    return Leistungstag(
+        key=key,
+        location=location,
+        date=date or day(2026, 8, 4),
+        poll_id=poll_id,
+        venue_id=venue_id,
+        closed=bool(closed),
+        type=LeistungsTyp(type),
+    )
 
 
 @pytest.fixture
@@ -142,23 +143,23 @@ def db() -> MagicMock:
     """Database double, pre-loaded with two locations and one leistungstag."""
     db = MagicMock(spec=LeistungsDB, name="LeistungsDB")
     locations = {
-        LOCATION_A["name"]: LOCATION_A,
-        LOCATION_B["name"]: LOCATION_B,
+        LOCATION_A.name: LOCATION_A,
+        LOCATION_B.name: LOCATION_B,
     }
-    by_key = {LOCATION_A["key"]: LOCATION_A, LOCATION_B["key"]: LOCATION_B}
+    by_key = {LOCATION_A.key: LOCATION_A, LOCATION_B.key: LOCATION_B}
 
     db.getVirgineLocations.return_value = [
-        (LOCATION_A["name"], LOCATION_A["key"]),
-        (LOCATION_B["name"], LOCATION_B["key"]),
+        (LOCATION_A.name, LOCATION_A.key),
+        (LOCATION_B.name, LOCATION_B.key),
     ]
     db.getAllLocations.return_value = [[name] for name in locations]
     db.getLocationInfo.side_effect = lambda name: locations.get(name)
     db.getLocationInfoByKey.side_effect = lambda key: by_key.get(key)
-    db.getLocationKey.side_effect = lambda name: locations.get(name, {}).get(
-        "key",
+    db.getLocationKey.side_effect = lambda name: (
+        locations[name].key if name in locations else None
     )
-    db.getLocationName.side_effect = lambda key: by_key.get(key, {}).get(
-        "name",
+    db.getLocationName.side_effect = lambda key: (
+        by_key[key].name if key in by_key else None
     )
     db.getAvgLocationRating.return_value = 4.0
     db.getHistoryCount.return_value = 41

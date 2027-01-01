@@ -33,15 +33,15 @@ STRANGER = "hackl"
 
 def test_show_locations_lists_the_unvisited_ones(app, db):
     db.getWishlist.return_value = [
-        {**LOCATION_A, "votes": 0},
-        {**LOCATION_B, "votes": 0},
+        LOCATION_A,
+        LOCATION_B,
     ]
 
     support.send_command(app, "/show_locations")
 
     support.assert_said(app, "Des san de nächsten Locations")
     assert support.button_labels(support.last_markup(app)) == [
-        LOCATION_A["name"],
+        LOCATION_A.name,
         "Bar B",
     ]
     support.assert_no_dev_error(app)
@@ -84,9 +84,9 @@ def test_remove_location_offers_the_list(app):
 
 def test_naming_a_location_removes_it(app, db):
     support.send_command(app, "/remove_location")
-    support.send_command(app, LOCATION_A["name"])
+    support.send_command(app, LOCATION_A.name)
 
-    db.getLocationKey.assert_called_with(LOCATION_A["name"])
+    db.getLocationKey.assert_called_with(LOCATION_A.name)
     db.removeLocation.assert_called_once()
     support.assert_said(app, "murz destroyed")
 
@@ -95,7 +95,7 @@ def test_a_failure_to_remove_is_reported(app, db):
     db.removeLocation.side_effect = RuntimeError("no such location")
     support.send_command(app, "/remove_location")
 
-    support.send_command(app, LOCATION_A["name"])
+    support.send_command(app, LOCATION_A.name)
 
     support.assert_said(app, "Hi Devs")
 
@@ -138,7 +138,7 @@ def rate_command(app, **kwargs):
 
 
 def give_moons(app, count):
-    key = make_leistungstag()["key"]
+    key = make_leistungstag().key
     for data in ({"🍻stars": [key, 0, count]}, {"🍻rated": key}):
         support.press(
             app,
@@ -193,8 +193,8 @@ def test_rating_without_a_past_leistungstag_says_so(app, db, nothing):
 
 def test_only_the_named_location_is_removed(app, db):
     support.send_command(app, "/remove_location")
-    support.send_command(app, LOCATION_A["name"])
-    support.send_command(app, LOCATION_B["name"])
+    support.send_command(app, LOCATION_A.name)
+    support.send_command(app, LOCATION_B.name)
 
     db.removeLocation.assert_called_once()
     assert support.state_of(app) is None

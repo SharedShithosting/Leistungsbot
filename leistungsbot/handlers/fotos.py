@@ -26,6 +26,7 @@ from leistungsbot import leistungs_config as lc
 from leistungsbot.db_memories import ALBUM
 from leistungsbot.db_memories import GROUP
 from leistungsbot.db_memories import SIGNATURE
+from leistungsbot.rows import Leistungstag
 
 OFFICIAL = {
     GROUP: "Gruppenfoto",
@@ -90,7 +91,7 @@ class FotoHandlers:
             return
         # There may have been two on the same day, and one the day before that
         # is still asked about.
-        day = latest[0]["date"]
+        day = latest[0].date
         candidates = db.getLeistungstageByDate(day) + [
             leistungstag
             for leistungstag in db.getLeistungstageByDate(
@@ -98,18 +99,16 @@ class FotoHandlers:
             )
             or []
             if not OFFICIAL.keys()
-            <= {photo["kind"] for photo in db.getPhotos(leistungstag["key"])}
+            <= {photo["kind"] for photo in db.getPhotos(leistungstag.key)}
         ]
         buttons = []
         for leistungstag in candidates:
-            key = leistungstag["key"]
+            key = leistungstag.key
             there = {photo["kind"] for photo in db.getPhotos(key)}
             for kind, name in OFFICIAL.items():
                 label = f"{name} austauschn" if kind in there else name
                 if len(candidates) > 1:
-                    label += (
-                        f", {db.getLocationName(leistungstag['location'])}"
-                    )
+                    label += f", {db.getLocationName(leistungstag.location)}"
                 buttons.append((label, {"🍻foto": [key, kind]}))
         titles = " oda ".join(map(self.helper.title_of, candidates))
         # a reply, because that is where the button finds the photo again
@@ -173,7 +172,9 @@ class FotoHandlers:
         self.bot.send_message(call.message.chat.id, answer)
         return False
 
-    def photo_caption(self, kind: str, leistungstag: dict) -> str | None:
+    def photo_caption(
+        self, kind: str, leistungstag: Leistungstag
+    ) -> str | None:
         if kind == ALBUM:
             return None
         return f"{OFFICIAL[kind]}, {self.helper.title_of(leistungstag)}"
@@ -187,7 +188,7 @@ class FotoHandlers:
             leistungstag = self.helper.db.getLeistungstagAt(sent_at)
             if leistungstag:
                 self.helper.db.addPhoto(
-                    leistungstag["key"],
+                    leistungstag.key,
                     ALBUM,
                     file,
                     document,
@@ -209,7 +210,7 @@ class FotoHandlers:
             if leistungstag is None:
                 self.bot.reply_to(message, "Den Leistungstag gibts ned.")
                 return
-            self.send_album(message.chat.id, leistungstag["key"])
+            self.send_album(message.chat.id, leistungstag.key)
         except Exception as error:
             self.helper.report_error(message, error)
 
@@ -281,7 +282,7 @@ class FotoHandlers:
         )
         if image is None or leistungstag is None:
             return None
-        for photo in self.helper.db.getPhotos(leistungstag["key"]):
+        for photo in self.helper.db.getPhotos(leistungstag.key):
             if (photo["kind"], photo["file_unique_id"]) == (
                 ALBUM,
                 image[0].file_unique_id,
