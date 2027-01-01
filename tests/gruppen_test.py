@@ -89,7 +89,7 @@ def test_it_stays_where_it_belongs(owned, chat_id):
 
 
 def test_a_configured_name_is_as_good_as_an_id(owned, monkeypatch):
-    monkeypatch.setitem(lc.config, "backupchat_id", "@leistungsbackup")
+    monkeypatch.setitem(lc.config, "backupchat_id", "@LeistungsBackup")
 
     add(owned, type="channel", username="leistungsbackup", new="administrator")
 

@@ -91,11 +91,13 @@ def is_genuine(signed: dict[str, str], key: bytes) -> bool:
     text = "\n".join(
         f"{name}={signed[name]}" for name in sorted(signed) if name != "hash"
     )
-    expected = hmac.new(key, text.encode(), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(
-        expected.encode(),
-        signed.get("hash", "").encode(),
-    )
+    try:
+        content, claimed = text.encode(), signed.get("hash", "").encode()
+    except UnicodeEncodeError:
+        # half a character, which telegram does not send
+        return False
+    expected = hmac.new(key, content, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.encode(), claimed)
 
 
 def is_recent(signed: dict[str, str], now: datetime, lasts: timedelta) -> bool:

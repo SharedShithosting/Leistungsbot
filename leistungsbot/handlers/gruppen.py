@@ -48,6 +48,12 @@ def own_chats() -> dict[str, str]:
     }
 
 
+def is_configured_by_name(chat) -> bool:
+    """! Telegram does not care about upper and lower case in there"""
+    name = f"@{chat.username}".lower()
+    return name in {known.lower() for known in own_chats()}
+
+
 def is_in_there(member) -> bool:
     if member.status == "restricted":
         return bool(member.is_member)
@@ -80,7 +86,7 @@ class GruppenHandlers:
     def look_at_chat(self, update) -> None:
         chat = update.chat
         # one that is configured by its name needs no decision
-        if chat.type == "private" or f"@{chat.username}" in own_chats():
+        if chat.type == "private" or is_configured_by_name(chat):
             return
         present = is_in_there(update.new_chat_member)
         title = chat.title or str(chat.id)

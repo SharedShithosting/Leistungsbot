@@ -146,6 +146,8 @@ def test_nobody_else_does(desk):
         login_data(when=datetime.now() + timedelta(minutes=5)),
         login_data(user_id="eckphi"),
         {**login_data(), "id": 42},
+        # what json allows and utf-8 does not
+        {**login_data(), "first_name": "\ud800"},
         {k: v for k, v in login_data().items() if k != "hash"},
         {},
         [],
