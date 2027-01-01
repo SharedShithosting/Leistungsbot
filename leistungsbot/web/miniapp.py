@@ -34,6 +34,7 @@ from leistungsbot.web.app import Refused
 from leistungsbot.web.app import bot
 from leistungsbot.web.app import permissions
 from leistungsbot.web.app import policy
+from leistungsbot.web.app import same_press
 from leistungsbot.web.app import signed_in
 from leistungsbot.web.app import value
 from leistungsbot.web.app import writing
@@ -59,10 +60,12 @@ def page():
 
 
 @api.before_request
-def check_visitor() -> None:
+def check_visitor():
     g.user = signed_in()
     if request.method != "GET":
         refuse_while_testing()
+        return same_press()
+    return None
 
 
 def refuse_while_testing() -> None:

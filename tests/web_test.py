@@ -38,13 +38,17 @@ class Browser:
         self.app = create_app(live)
         self.client = self.app.test_client()
         self.proof = "tma " + init_data(when=datetime.now())
+        self.press = None
 
     def ask(self, method, path, **json):
         return self.client.open(
             path,
             method=method,
             json=json or None,
-            headers={"Authorization": self.proof},
+            headers={
+                "Authorization": self.proof,
+                **({"X-Press": self.press} if self.press else {}),
+            },
         )
 
     def get(self, path, status=200):
@@ -205,6 +209,8 @@ def test_somebody_telegram_never_saw_is_nobody(web, pubs):
     assert (shown["admin"], shown["member"], shown["money"]) == (False,) * 3
     web.get("/api/admin/log", status=403)
     web.get("/api/admin/fees", status=403)
+    # once as an admin and once as a member, and that is remembered
+    assert pubs.bot.get_chat_member.call_count == 2
 
 
 def test_telegram_being_down_is_no_yes(web, pubs):
@@ -225,6 +231,62 @@ def test_in_the_testing_mode_nothing_real_happens(web, pubs):
     web.post("/api/locations/3/vote", status=409)
 
     assert not pubs.db.getLeistungstag(2).closed
+
+
+# --- twice the same ------------------------------------------------------
+
+
+def test_a_lost_answer_does_not_count_twice(web, pubs):
+    """Somebody in a bad network presses again, and nothing is sent twice"""
+    web.press = "a"
+    first = web.post("/api/admin/message", text="Servus")
+    again = web.post("/api/admin/message", text="Servus")
+    web.press = "b"
+    web.post("/api/admin/message", text="Servus")
+
+    assert again == first
+    assert log(pubs).count("message") == 2
+
+
+def test_what_broke_may_be_tried_again(web, pubs, monkeypatch):
+    web.press = "a"
+    real = pubs.helper.db.getLeistungstag
+    broken = MagicMock(side_effect=RuntimeError("weg"))
+    monkeypatch.setattr(pubs.db, "getLeistungstag", broken)
+    web.post("/api/admin/leistungstage/2/close", status=500)
+    monkeypatch.setattr(pubs.db, "getLeistungstag", real)
+
+    web.post("/api/admin/leistungstage/2/close")
+
+    assert pubs.db.getLeistungstag(2).closed
+
+
+def test_it_still_runs(web, pubs, monkeypatch):
+    """The first is not through yet, so nobody knows its answer"""
+    web.press = "a"
+    answers = []
+    monkeypatch.setattr(
+        "leistungsbot.web.admin.actions.send_message",
+        lambda *_: answers.append(
+            web.ask("POST", "/api/admin/message", text="Servus").status_code,
+        ),
+    )
+
+    web.post("/api/admin/message", text="Servus")
+
+    assert answers == [503]
+
+
+def test_the_press_of_somebody_else_is_another(web, pubs):
+    web.press = "a"
+    web.post("/api/admin/message", text="Servus")
+    web.proof = "tma " + init_data(
+        when=datetime.now(),
+        user={"id": 43, "first_name": "Berta"},
+    )
+    web.post("/api/admin/message", text="Servus")
+
+    assert log(pubs).count("message") == 2
 
 
 # --- the pages ----------------------------------------------------------
@@ -369,6 +431,32 @@ def test_something_that_breaks_is_reported(web, pubs, monkeypatch):
 
     assert "secret" not in str(answer)
     support.assert_said(pubs, "GET /api/locations")
+
+
+def test_the_devs_hear_of_the_same_error_once(web, pubs, monkeypatch):
+    """Everybody can open the app, and nobody should flood the dev chat"""
+    monkeypatch.setattr(
+        pubs.db,
+        "getWishlist",
+        MagicMock(side_effect=RuntimeError("weg")),
+    )
+
+    for _ in range(3):
+        web.get("/api/locations", status=500)
+
+    assert len(support.sent_texts(pubs)) == 1
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/leistungstage/99999999999999999999"),
+        ("DELETE", "/api/admin/locations/99999999999999999999"),
+    ],
+)
+def test_a_number_the_database_cannot_hold(web, pubs, method, path):
+    assert web.ask(method, path).status_code == 404
+    assert support.sent_texts(pubs) == []
 
 
 def test_nothing_there_is_not_an_error_for_the_devs(web, pubs):

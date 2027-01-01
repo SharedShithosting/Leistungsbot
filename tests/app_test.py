@@ -9,9 +9,11 @@
 from __future__ import annotations
 
 import json
+import socket
 import urllib.request
 from unittest.mock import MagicMock
 
+import flask
 import pytest
 
 from leistungsbot import leistungs_config as lc
@@ -98,18 +100,48 @@ def test_a_port_that_is_taken_does_not_stop_the_bot(
     online.bot.set_chat_menu_button.assert_not_called()
 
 
+@pytest.fixture
+def served(online):
+    """! The address of the real server, a test client knows no proxies"""
+    started = []
+
+    def serve(**routes):
+        started.append(web.start(online))
+        for name, view in routes.items():
+            started[0].app.add_url_rule(f"/{name}", name, view)
+        return f"http://127.0.0.1:{started[0].server.effective_port}"
+
+    yield serve
+    started[0].server.close()
+
+
+def request(url, **kwargs):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    return opener.open(urllib.request.Request(url, **kwargs), timeout=5)
+
+
 @pytest.mark.parametrize(
     ("proxies", "seen"),
     [(0, "127.0.0.1"), (1, "9.9.9.9"), (2, "8.8.8.8")],
 )
-def test_who_a_visitor_is_behind_proxies(online, monkeypatch, proxies, seen):
+def test_who_a_visitor_is_behind_proxies(served, monkeypatch, proxies, seen):
     monkeypatch.setitem(lc.config, "web_proxies", proxies)
-    app = web.create_app(online)
-    app.add_url_rule("/ip", "ip", lambda: web.request.remote_addr)
+    address = served(ip=lambda: flask.request.remote_addr)
 
-    answer = app.test_client().get(
-        "/ip",
-        headers={"X-Forwarded-For": "7.7.7.7, 8.8.8.8, 9.9.9.9"},
-    )
+    headers = {"X-Forwarded-For": "7.7.7.7, 8.8.8.8, 9.9.9.9"}
+    with request(f"{address}/ip", headers=headers) as answer:
+        assert answer.read().decode() == seen
 
-    assert answer.text == seen
+
+def test_a_huge_request_is_turned_down_before_it_is_stored(served):
+    """The server would write it to the disk first, whoever sent it"""
+    address = served()
+    port = int(address.rpartition(":")[2])
+
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as line:
+        line.sendall(
+            b"POST /api/me HTTP/1.1\r\nHost: x\r\n"
+            b"Content-Length: 300000000\r\n\r\n",
+        )
+        # without a single byte of it
+        assert b" 413 " in line.recv(100)

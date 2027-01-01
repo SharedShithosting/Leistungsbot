@@ -103,14 +103,24 @@ export function action(label, work, className) {
   return button;
 }
 
+/**
+ * What was sent without getting an answer, and the id it had. Sent again it
+ * has the same one, so that the server can tell that from a second time.
+ */
+const unanswered = new Map();
+
 /** Talks to the server, and turns its "no" into an error with its words. */
 export async function call(method, path, body, headers) {
+  const sent = `${method} ${path} ${JSON.stringify(body)}`;
+  const press = unanswered.get(sent) || crypto.randomUUID();
+  if (method !== "GET") unanswered.set(sent, press);
   let response;
   try {
     response = await fetch(path, {
       method,
       headers: {
         ...headers,
+        ...(method === "GET" ? {} : { "X-Press": press }),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -118,6 +128,8 @@ export async function call(method, path, body, headers) {
   } catch {
     throw new Error("Ka Verbindung. Probiers glei numoi.");
   }
+  // from 502 on it is the proxy that did not get one, or still being worked on
+  if (response.status < 502) unanswered.delete(sent);
   if ((response.headers.get("Content-Type") || "").startsWith("application/json")) {
     const answer = await response.json();
     if (!response.ok) {

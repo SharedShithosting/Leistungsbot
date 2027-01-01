@@ -28,6 +28,7 @@ from leistungsbot.rows import LeistungsTyp
 from leistungsbot.web.app import Refused
 from leistungsbot.web.app import bot
 from leistungsbot.web.app import permissions
+from leistungsbot.web.app import same_press
 from leistungsbot.web.app import signed_in
 from leistungsbot.web.app import value
 from leistungsbot.web.app import writing
@@ -64,7 +65,7 @@ STATUS = {
 
 
 @api.before_request
-def check_admin() -> None:
+def check_admin():
     """! Before anything else, for every single request"""
     g.user = signed_in()
     allowed = (
@@ -76,6 +77,8 @@ def check_admin() -> None:
         raise Refused("Diese Funktion ist nicht für den Pöbel gedacht.", 403)
     if request.method != "GET":
         refuse_while_testing()
+        return same_press()
+    return None
 
 
 # ───────────────────────────── leistungstage ─────────────────────────────
