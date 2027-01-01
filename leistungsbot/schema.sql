@@ -61,6 +61,32 @@ CREATE TABLE IF NOT EXISTS "leistungstag" (
 CREATE INDEX IF NOT EXISTS "leistungstag_location"
   ON "leistungstag" ("location");
 
+-- Who wants to go to a location on the list
+CREATE TABLE IF NOT EXISTS "location_votes" (
+  "location" INTEGER NOT NULL REFERENCES "locations" ("key"),
+  "member"   INTEGER NOT NULL REFERENCES "members" ("key"),
+  PRIMARY KEY ("location", "member")
+);
+
+-- The poll about where the Jahresleistungstag goes. Not a leistungstag: it
+-- has no location and no date, those are what it is for.
+CREATE TABLE IF NOT EXISTS "nominations" (
+  "key"     INTEGER   PRIMARY KEY AUTOINCREMENT,
+  "year"    INTEGER   NOT NULL,
+  "poll_id" INTEGER   NOT NULL,
+  "created" TIMESTAMP NOT NULL,
+  "closed"  INTEGER   NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS "nomination_options" (
+  "nomination" INTEGER NOT NULL REFERENCES "nominations" ("key"),
+  "position"   INTEGER NOT NULL,
+  "location"   INTEGER NOT NULL REFERENCES "locations" ("key"),
+  -- known once the poll is closed
+  "votes"      INTEGER,
+  PRIMARY KEY ("nomination", "position")
+);
+
 CREATE TABLE IF NOT EXISTS "location_rating" (
   "key"      INTEGER PRIMARY KEY AUTOINCREMENT,
   "location" INTEGER NOT NULL REFERENCES "locations" ("key"),

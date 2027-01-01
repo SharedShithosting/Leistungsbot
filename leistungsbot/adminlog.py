@@ -18,6 +18,8 @@ LOGGED = frozenset(
         "leistungspoll",
         "konkurrenzpoll",
         "zusatzpoll",
+        "jahrespoll",
+        "close_jahrespoll",
         "closepoll",
         "sneaky_closepoll",
         "purge",
@@ -35,8 +37,10 @@ LOGGED = frozenset(
 #: Admin commands that change nothing
 READ_ONLY = frozenset({"adminlog"})
 
-#: The one action without a command: the button under the reservation message
+#: The two actions without a command of their own: the button under the
+#: reservation message, and publishing what the nomination decided
 RESERVED = "reserviert"
+JAHRESLEISTUNGSTAG = "jahresleistungstag"
 
 
 def describe(entry: dict, dateformat: str) -> str:

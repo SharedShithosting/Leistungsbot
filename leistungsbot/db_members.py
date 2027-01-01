@@ -135,7 +135,8 @@ class MemberTables:
         rated = {
             row[0]
             for row in self.cursor().execute(
-                'SELECT "member" FROM "location_rating" ' 'WHERE "location" = ?;',
+                'SELECT "member" FROM "location_rating" '
+                'WHERE "location" = ?;',
                 (leistungstag["location"],),
             )
         }
@@ -198,7 +199,8 @@ class MemberTables:
                     (today, int(role)),
                 )
             cursor.execute(
-                'INSERT INTO "roles" ("member", "role", "since") ' "VALUES (?, ?, ?);",
+                'INSERT INTO "roles" ("member", "role", "since") '
+                "VALUES (?, ?, ?);",
                 (member, int(role), today),
             )
         return True

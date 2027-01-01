@@ -19,6 +19,7 @@ TYPES = {
     LeistungsTyp.NORMAL: "normal",
     LeistungsTyp.KONKURENZ: "Konkurrenz",
     LeistungsTyp.ZUSATZ: "Zusatz",
+    LeistungsTyp.JAHRES: "Jahres",
 }
 
 

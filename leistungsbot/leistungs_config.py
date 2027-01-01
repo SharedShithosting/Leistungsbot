@@ -12,7 +12,8 @@ template = {
         "path": confuse.Optional(
             str,
             default=str(
-                platformdirs.user_data_path("LeistungsBot") / "leistungs_db.sqlite",
+                platformdirs.user_data_path("LeistungsBot")
+                / "leistungs_db.sqlite",
             ),
         ),
     },

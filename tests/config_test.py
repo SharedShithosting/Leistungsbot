@@ -6,14 +6,20 @@
 # #############################################################################
 """What somebody sees who starts the bot without a working config (#54).
 
-In a process of its own each time: the config is read once, at import.
+The config is read once, at import, and the other tests rely on theirs. So
+this runs the module again under another name instead of touching that one.
 """
 
 from __future__ import annotations
 
+import argparse
+import importlib.util
 import os
-import subprocess
-import sys
+from types import SimpleNamespace
+
+import pytest
+
+from leistungsbot import leistungs_config
 
 COMPLETE = """
 google: AIzaFAKE
@@ -26,64 +32,70 @@ leistungsadmin_id: 3
 usernames: [x]
 """
 
-START = (
-    "import argparse, sys;"
-    "from leistungsbot import leistungs_config as lc;"
-    "lc.set_args(argparse.Namespace(config=sys.argv[1] or None));"
-    "print('token', lc.config['bot_token'])"
-)
+
+@pytest.fixture
+def start(tmp_path, monkeypatch, capsys):
+    def start(env_file=None, config=None):
+        for key in list(os.environ):
+            if key.startswith("LEISTUNGSBOT"):
+                monkeypatch.delenv(key)
+        # where confuse looks for a config nobody mentioned
+        monkeypatch.setenv("LEISTUNGSBOTDIR", str(tmp_path / "nothing"))
+        if env_file:
+            monkeypatch.setenv("LEISTUNGSBOT_CONFIG_FILE", str(env_file))
+
+        spec = importlib.util.spec_from_file_location(
+            "a_config_of_its_own",
+            leistungs_config.__file__,
+        )
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        code = 0
+        try:
+            fresh.set_args(
+                argparse.Namespace(config=config and str(config)),
+            )
+        except SystemExit as stopped:
+            code = stopped.code
+        return SimpleNamespace(
+            code=code,
+            stderr=capsys.readouterr().err,
+            config=fresh.config,
+        )
+
+    return start
 
 
-def start(tmp_path, env_file=None, config=""):
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if not key.startswith("LEISTUNGSBOT")
-    }
-    # where confuse looks for a config nobody mentioned
-    env["LEISTUNGSBOTDIR"] = str(tmp_path / "nothing")
-    if env_file:
-        env["LEISTUNGSBOT_CONFIG_FILE"] = str(env_file)
-    return subprocess.run(
-        [sys.executable, "-c", START, str(config)],
-        env=env,
-        capture_output=True,
-        text=True,
-    )
-
-
-def test_a_missing_key_is_named(tmp_path):
+def test_a_missing_key_is_named(tmp_path, start):
     file = tmp_path / "bot.yml"
     file.write_text(COMPLETE.replace("bot_token", "bot_tokn"))
 
-    result = start(tmp_path, env_file=file)
+    result = start(env_file=file)
 
-    assert result.returncode == 1
+    assert result.code == 1
     assert "bot_token" in result.stderr
     assert str(file) in result.stderr
-    assert "Traceback" not in result.stderr
 
 
-def test_a_missing_file_is_named(tmp_path):
-    result = start(tmp_path, env_file=tmp_path / "gone.yml")
+def test_a_missing_file_is_named(tmp_path, start):
+    result = start(env_file=tmp_path / "gone.yml")
 
-    assert result.returncode == 1
+    assert result.code == 1
     assert "gone.yml" in result.stderr
-    assert "Traceback" not in result.stderr
 
 
-def test_an_unset_variable_is_mentioned(tmp_path):
-    result = start(tmp_path)
+def test_an_unset_variable_is_mentioned(start):
+    result = start()
 
-    assert result.returncode == 1
+    assert result.code == 1
     assert "LEISTUNGSBOT_CONFIG_FILE is not set" in result.stderr
 
 
-def test_a_file_from_the_command_line_is_enough(tmp_path):
+def test_a_file_from_the_command_line_is_enough(tmp_path, start):
     file = tmp_path / "bot.yml"
     file.write_text(COMPLETE)
 
-    result = start(tmp_path, config=file)
+    result = start(config=file)
 
-    assert result.returncode == 0, result.stderr
-    assert "token 1:x" in result.stdout
+    assert result.code == 0, result.stderr
+    assert result.config["bot_token"] == "1:x"

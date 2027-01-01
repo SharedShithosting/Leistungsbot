@@ -26,7 +26,9 @@ def test_asks_for_the_number(app):
 
     support.assert_no_dev_error(app)
     support.assert_said(app, "Wechan muastn ändern?")
-    assert support.state_of(app) == "LeistungsState:switcherooLeistungstagNumber"
+    assert (
+        support.state_of(app) == "LeistungsState:switcherooLeistungstagNumber"
+    )
 
 
 def test_pleb_is_rejected(pleb):
@@ -47,7 +49,9 @@ def test_number_is_looked_up_and_the_new_location_asked_for(app, db):
         "Bar A",
         "Bar B",
     ]
-    assert support.state_of(app) == "LeistungsState:switcherooAlternateLocation"
+    assert (
+        support.state_of(app) == "LeistungsState:switcherooAlternateLocation"
+    )
 
 
 def test_unknown_number_stops_the_workflow(app, db):
@@ -66,7 +70,9 @@ def test_a_word_is_not_a_number(app, db):
     support.assert_no_dev_error(app)
     support.assert_said(app, "Host du in da Voikschui ned aufpasst")
     db.getLeistungstagByNumber.assert_not_called()
-    assert support.state_of(app) == "LeistungsState:switcherooLeistungstagNumber"
+    assert (
+        support.state_of(app) == "LeistungsState:switcherooLeistungstagNumber"
+    )
 
 
 def test_switching_updates_the_database(app, db):

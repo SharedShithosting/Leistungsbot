@@ -19,6 +19,7 @@ import pytest
 
 from tests import support
 from tests.fixtures import LOCATION_A
+from tests.fixtures import LOCATION_B
 from tests.fixtures import make_leistungstag
 
 STRANGER = "hackl"
@@ -27,7 +28,12 @@ STRANGER = "hackl"
 # --- /show_locations ----------------------------------------------------
 
 
-def test_show_locations_lists_the_unvisited_ones(app):
+def test_show_locations_lists_the_unvisited_ones(app, db):
+    db.getWishlist.return_value = [
+        {**LOCATION_A, "votes": 0},
+        {**LOCATION_B, "votes": 0},
+    ]
+
     support.send_command(app, "/show_locations")
 
     support.assert_said(app, "Des san de nächsten Locations")
@@ -39,7 +45,7 @@ def test_show_locations_lists_the_unvisited_ones(app):
 
 
 def test_show_locations_survives_a_broken_database(app, db):
-    db.getVirgineLocations.side_effect = RuntimeError("no database")
+    db.getWishlist.side_effect = RuntimeError("no database")
 
     support.send_command(app, "/show_locations")
 

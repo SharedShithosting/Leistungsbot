@@ -29,16 +29,27 @@ A leistungstag has a short life, and a command for every step of it:
   pub, `/closepoll` ends it and `/purge` deletes it entirely.
 * afterwards `/rate_location` records what the pub was worth and `/history`
   looks back at what has already happened.
+* the morning after, the admin chat is asked who said yes and did not show up
+  (`/noshow` does the same by hand). In the afternoon whoever was there is
+  asked for a rating.
 * `/statistik` adds it all up - how many leistungstage, the best rated pubs
   and how many people said they would come. `/statistik 2026` does it for one
   year.
 
 Three kinds of leistungstag exist - the normal one, the *konkurrenz* poll and
 the *zusatz* poll - which is what `/konkurrenzpoll` and `/zusatzpoll` create.
+A fourth one comes once a year: `/jahrespoll` asks the chat which location of
+the year was the best, `/close_jahrespoll` counts, and the winner hosts the
+*Jahresleistungstag*. With more than ten locations the best rated ones are in
+the poll.
 
 Locations are a list of their own: `/add_location` puts a pub forward,
 `/show_locations` is everything nobody has been to yet, `/remove_location`
-takes one back off the list.
+takes one back off the list. Everybody can vote for the ones they want to go
+to, and a new poll starts with a few suggestions: the most wanted, the closest
+to the last one and the one that has waited longest. Once a month the bot asks
+google which of them have closed for good and stops offering those.
+`/suche` answers whether the group has been somewhere.
 
 A scheduler does the routine part without being asked - a reminder at noon,
 the reservation message on monday, closing the previous poll at seven, and a
@@ -63,8 +74,24 @@ the bot learned this stay without votes, including one that is still open
 during the upgrade. A vote in the name of a channel or by an anonymous admin
 does not say who it was, so it is not counted.
 
-What is counted is who *said* they were coming. Names are only listed in the
+What is counted is who *said* they were coming, unless an admin corrected it
+with `/noshow`. Names are only listed in the
 leistungschat itself, anybody asking from somewhere else gets the numbers.
+
+Once the bot knows who votes, its reminders name only the members who have not
+yet, and there is none when everybody has. `/leaderboard` turns attendance,
+ratings and suggestions into points; the rules are in
+`leistungsbot/leistungs_punkte.py`.
+
+
+### Members
+
+Whoever votes or rates becomes a member. `/mitglied` as a reply to somebody's
+message adds them by hand, and `/mitglieder` lists everybody and is where an
+admin marks who has left. `/vorstand` shows who holds which office and
+`/set_vorstand` changes it.
+
+What the admins do is written down, `/adminlog` shows the latest entries.
 
 
 ## Running it
@@ -104,6 +131,7 @@ have to be set:
 | `chat_id` | where errors are reported |
 | `usernames` | who may run the maintenance commands |
 | `sqlite.path` | the database file, `/data/leistungs_db.sqlite` in the image |
+| `reservation_margin` | optional, seats to reserve on top of the yes votes |
 | `backupchat_id` | optional, where `/backup` sends the database |
 | `calendar` | optional, see below |
 
@@ -112,6 +140,14 @@ nesting - `LEISTUNGSBOT_BOT_TOKEN`, `LEISTUNGSBOT_SQLITE__PATH`.
 `LEISTUNGSBOT_CONFIG_FILE` says which file to read; without it the config is
 looked for in the platform's usual place. A handful of the keys have command
 line flags as well, `python -m leistungsbot --help` lists them.
+
+
+### When it hangs
+
+The bot watches itself: when telegram has not answered or the scheduler has
+not moved for ten minutes it reports that to `chat_id` and exits, and
+`restart: always` brings it back. `docker ps` shows the same as the
+container's health.
 
 
 ## Development

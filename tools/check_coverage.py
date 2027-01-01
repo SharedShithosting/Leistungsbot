@@ -41,11 +41,6 @@ EXEMPT: dict[str, tuple[float, str]] = {
         "talks to the live google places api; google_place_test skips "
         "without a key, so ci never executes most of it",
     ),
-    "leistungsbot/leistungs_config.py": (
-        53.8,
-        "reads the config into a module level singleton at import time; "
-        "exercising set_args would mutate it for every other test",
-    ),
 }
 
 

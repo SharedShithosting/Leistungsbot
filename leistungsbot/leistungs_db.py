@@ -31,19 +31,12 @@ from enum import auto
 from pathlib import Path
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot.db_locations import VISITED
+from leistungsbot.db_locations import LocationTables
 from leistungsbot.db_members import CAME
 from leistungsbot.db_members import MemberTables
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
-
-#: Whether the group has been to a location, or is about to go. Asked of the
-#: leistungstage rather than stored (#58): a flag next to them was one more
-#: thing every writer had to remember, and purging one of two visits cleared
-#: it.
-VISITED = (
-    'EXISTS (SELECT 1 FROM "leistungstag" '
-    'WHERE "leistungstag"."location" = "locations"."key")'
-)
 
 SCHEMA = Path(__file__).parent / "schema.sql"
 
@@ -87,7 +80,7 @@ class Change(Enum):
     REMOVED = auto()
 
 
-class LeistungsDB(MemberTables):
+class LeistungsDB(MemberTables, LocationTables):
     def __init__(self):
         self.google = Places()
         self.connections = threading.local()
@@ -165,7 +158,8 @@ class LeistungsDB(MemberTables):
             columns = self.mydb.execute(f'PRAGMA table_info("{table}");')
             if column not in [row[1] for row in columns]:
                 self.mydb.execute(
-                    f'ALTER TABLE "{table}" ADD COLUMN ' f'"{column}" {declaration};',
+                    f'ALTER TABLE "{table}" ADD COLUMN '
+                    f'"{column}" {declaration};',
                 )
 
     def is_connected(self) -> bool:
@@ -272,7 +266,13 @@ class LeistungsDB(MemberTables):
 
     # ─────────────────────────────── locations ──────────────────────────────
 
-    def addLocation(self, place_id: str, name: str) -> LeistungsReturnCodes:
+    def addLocation(
+        self,
+        place_id: str,
+        name: str,
+        added_by: int | None = None,
+    ) -> LeistungsReturnCodes:
+        """! @param added_by The telegram user who suggested it"""
         info = self.google.getPlaceInfo(place_id)
         cursor = self.cursor()
         retry = True
@@ -283,16 +283,23 @@ class LeistungsDB(MemberTables):
             try:
                 cursor.execute(
                     'INSERT INTO "locations" ("name", "google-place-id", '
-                    '"lat", "lng", "address", "phone", "url") '
-                    "VALUES (?, ?, ?, ?, ?, ?, ?);",
+                    '"lat", "lng", "address", "phone", "url", '
+                    '"added_by", "added_at") '
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
                     (
                         name,
                         place_id,
-                        info.get("geometry", {}).get("location", {}).get("lat", None),
-                        info.get("geometry", {}).get("location", {}).get("lng", None),
+                        info.get("geometry", {})
+                        .get("location", {})
+                        .get("lat", None),
+                        info.get("geometry", {})
+                        .get("location", {})
+                        .get("lng", None),
                         info.get("formatted_address", None),
                         info.get("international_phone_number", None),
                         info.get("url", None),
+                        added_by,
+                        datetime.now(),
                     ),
                 )
                 retry = False
@@ -308,7 +315,14 @@ class LeistungsDB(MemberTables):
 
     def removeLocation(self, key):
         cursor = self.cursor()
-        cursor.execute('DELETE FROM "locations" WHERE "key" = ?;', (key,))
+        with self.mydb:
+            cursor.execute("BEGIN IMMEDIATE;")
+            # the votes refer to it, so they have to go first
+            cursor.execute(
+                'DELETE FROM "location_votes" WHERE "location" = ?;',
+                (key,),
+            )
+            cursor.execute('DELETE FROM "locations" WHERE "key" = ?;', (key,))
 
     def getAllLocations(self):
         cursor = self.cursor()
@@ -592,7 +606,8 @@ class LeistungsDB(MemberTables):
 
         cursor = self.cursor(dictionary=True)
         cursor.execute(
-            f'SELECT * FROM "leistungstag" {where} ORDER BY "date" DESC ' f"{limit};",
+            f'SELECT * FROM "leistungstag" {where} ORDER BY "date" DESC '
+            f"{limit};",
             values,
         )
         return self.convert(cursor.fetchall())
@@ -631,7 +646,8 @@ class LeistungsDB(MemberTables):
         """! The members who said they are coming, or who did come"""
         cursor = self.cursor()
         cursor.execute(
-            'SELECT "member" FROM "participants" "p" ' f'WHERE "event" = ? AND {CAME};',
+            'SELECT "member" FROM "participants" "p" '
+            f'WHERE "event" = ? AND {CAME};',
             (leistungstag_key,),
         )
         return self.convert(cursor.fetchall())
@@ -663,14 +679,16 @@ class LeistungsDB(MemberTables):
         with self.mydb:
             cursor.execute("BEGIN IMMEDIATE;")
             event = cursor.execute(
-                'SELECT "key" FROM "leistungstag" ' 'WHERE "telegram_poll_id" = ?;',
+                'SELECT "key" FROM "leistungstag" '
+                'WHERE "telegram_poll_id" = ?;',
                 (telegram_poll_id,),
             ).fetchone()
             if event is None:
                 return False
             member = self.rememberMember(user_id, name)
             cursor.execute(
-                'DELETE FROM "participants" ' 'WHERE "event" = ? AND "member" = ?;',
+                'DELETE FROM "participants" '
+                'WHERE "event" = ? AND "member" = ?;',
                 (event[0], member),
             )
             if coming is not None:

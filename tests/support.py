@@ -163,7 +163,11 @@ def _calendar_button(markup, step: str, wanted: int) -> str | None:
         parts = data.split("_")
         if len(parts) < 7 or parts[0] != "cbcal":
             continue
-        if parts[2] == "s" and parts[3] == step and int(parts[position]) == wanted:
+        if (
+            parts[2] == "s"
+            and parts[3] == step
+            and int(parts[position]) == wanted
+        ):
             return data
     return None
 
@@ -214,7 +218,11 @@ def assert_no_dev_error(app) -> None:
     dev chat.  Without this check a broken handler would look like a passing
     test, so call it in every happy-path test.
     """
-    errors = [t for t in sent_texts(app) if "Hi Devs" in t or "An error occurred" in t]
+    errors = [
+        t
+        for t in sent_texts(app)
+        if "Hi Devs" in t or "An error occurred" in t
+    ]
     assert not errors, f"handler raised: {errors!r}"
 
 

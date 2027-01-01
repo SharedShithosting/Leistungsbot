@@ -85,6 +85,16 @@ KONKURRENZPOLL = Command(
     Access.ADMIN,
 )
 ZUSATZPOLL = Command("zusatzpoll", "Create a new zusatz poll", Access.ADMIN)
+JAHRESPOLL = Command(
+    "jahrespoll",
+    "Let the chat vote for the best location of the year",
+    Access.ADMIN,
+)
+CLOSE_JAHRESPOLL = Command(
+    "close_jahrespoll",
+    "Close that vote and plan the Jahresleistungstag",
+    Access.ADMIN,
+)
 CLOSEPOLL = Command("closepoll", "Close a poll", Access.ADMIN)
 SNEAKY_CLOSEPOLL = Command(
     "sneaky_closepoll",
@@ -93,6 +103,10 @@ SNEAKY_CLOSEPOLL = Command(
 )
 PURGE = Command("purge", "Delete a poll", Access.ADMIN)
 HISTORY = Command("history", "Show past leistungstage")
+SUCHE = Command(
+    "suche",
+    "Have we been there? Without a name, the history as text",
+)
 STATISTIK = Command("statistik", "Show statistics, optionally for one year")
 LEADERBOARD = Command(
     "leaderboard",
@@ -169,10 +183,13 @@ ALL: tuple[Command, ...] = (
     LEISTUNGSPOLL,
     KONKURRENZPOLL,
     ZUSATZPOLL,
+    JAHRESPOLL,
+    CLOSE_JAHRESPOLL,
     CLOSEPOLL,
     SNEAKY_CLOSEPOLL,
     PURGE,
     HISTORY,
+    SUCHE,
     STATISTIK,
     LEADERBOARD,
     SENDREMINDER,
@@ -212,7 +229,9 @@ def as_telebot(commands: list[Command]) -> list[telebot.types.BotCommand]:
     Aliases are left out on purpose: telegram shows this list as the command
     menu, and two entries running the same handler only take up room.
     """
-    return [telebot.types.BotCommand(c.command, c.description) for c in commands]
+    return [
+        telebot.types.BotCommand(c.command, c.description) for c in commands
+    ]
 
 
 def help_text(access: Access = Access.PUBLIC) -> str:

@@ -113,7 +113,9 @@ def main() -> int:
         if not match:
             continue
         table = match.group("table")
-        columns = [c.strip().strip("`") for c in match.group("columns").split(",")]
+        columns = [
+            c.strip().strip("`") for c in match.group("columns").split(",")
+        ]
         values = [convert(v) for v in split_values(match.group("values"))]
         placeholders = ", ".join("?" * len(values))
         quoted = ", ".join(f'"{c}"' for c in columns)

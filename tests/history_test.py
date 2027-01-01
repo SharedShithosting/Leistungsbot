@@ -41,6 +41,7 @@ def test_offers_every_leistungstag_type(app):
         "NORMAL",
         "KONKURENZ",
         "ZUSATZ",
+        "JAHRES",
     ]
 
 

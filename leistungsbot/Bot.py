@@ -28,6 +28,7 @@ from leistungsbot.handlers.attendance import AttendanceHandlers
 from leistungsbot.handlers.callbacks import CallbackHandlers
 from leistungsbot.handlers.general import GeneralHandlers
 from leistungsbot.handlers.history import HistoryHandlers
+from leistungsbot.handlers.jahres import JahresHandlers
 from leistungsbot.handlers.lifecycle import PollLifecycleHandlers
 from leistungsbot.handlers.locations import LocationHandlers
 from leistungsbot.handlers.polls import PollHandlers
@@ -60,6 +61,7 @@ class LeistungsBot(
     VoteHandlers,
     AttendanceHandlers,
     VereinHandlers,
+    JahresHandlers,
     AdminHandlers,
     CallbackHandlers,
 ):
@@ -84,6 +86,8 @@ class LeistungsBot(
         ("poll_now", {"commands": Commands.LEISTUNGSPOLL.names}),
         ("zusatz_poll", {"commands": Commands.ZUSATZPOLL.names}),
         ("konkurrenz_poll", {"commands": Commands.KONKURRENZPOLL.names}),
+        ("jahres_poll", {"commands": Commands.JAHRESPOLL.names}),
+        ("close_jahres_poll", {"commands": Commands.CLOSE_JAHRESPOLL.names}),
         ("send_reminder", {"commands": Commands.SENDREMINDER.names}),
         ("close_poll", {"commands": Commands.CLOSEPOLL.names}),
         ("sneaky_close_poll", {"commands": Commands.SNEAKY_CLOSEPOLL.names}),
@@ -95,6 +99,7 @@ class LeistungsBot(
             {"commands": Commands.REMOVE_LOCATION.names},
         ),
         ("history", {"commands": Commands.HISTORY.names}),
+        ("search_history", {"commands": Commands.SUCHE.names}),
         ("statistik", {"commands": Commands.STATISTIK.names}),
         ("leaderboard", {"commands": Commands.LEADERBOARD.names}),
         ("noshow", {"commands": Commands.NOSHOW.names}),

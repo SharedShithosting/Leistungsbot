@@ -159,6 +159,8 @@ def db() -> MagicMock:
     db.getHistory.return_value = [make_leistungstag()]
     db.getOpenLeistungsTag.return_value = [make_leistungstag()]
     db.getLeistungstag.side_effect = lambda key: make_leistungstag(key=key)
+    # without suggestions, so that the keyboards stay predictable
+    db.getWishlist.return_value = []
     db.getMissingVoters.return_value = None
     db.getParticipants.return_value = None
     db.getLeistungsTags.return_value = [make_leistungstag()]

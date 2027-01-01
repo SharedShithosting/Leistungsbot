@@ -128,13 +128,41 @@ class LocationHandlers:
 
     def show_locations(self, message):
         try:
+            markup = self.helper.virgine_location_button()
+            if not markup.keyboard:
+                # telegram turns down a keyboard without buttons
+                self.bot.reply_to(
+                    message,
+                    "De Listn is laa. Wast wos? /add_location",
+                )
+                return
             self.bot.reply_to(
                 message,
                 "Des san de nächsten Locations",
-                reply_markup=self.helper.virgine_location_button(),
+                reply_markup=markup,
             )
         except Exception as error:
             self.helper.report_error(message, error)
+
+    def press_upvote(self, call, key) -> bool:
+        db = self.helper.db
+        if db.getLocationInfoByKey(key) is None:
+            self.bot.send_message(
+                call.message.chat.id,
+                "Des Lokal gibts nimma auf da Listn.",
+            )
+            return False
+        member = db.rememberMember(
+            call.from_user.id,
+            call.from_user.full_name,
+        )
+        db.toggleLocationVote(key, member)
+        self.bot.edit_message_reply_markup(
+            call.message.chat.id,
+            call.message.message_id,
+            reply_markup=self.helper.upvote_button(key),
+        )
+        return True
 
     def process_search_location(self, update, chat_id, query):
         """! Runs a google search and offers what came back

@@ -126,7 +126,9 @@ def test_there_are_several_rechnungspruefer(members):
 
 
 def test_every_admin_command_is_accounted_for():
-    admin = {c.command for c in Commands.ALL if c.access is Commands.Access.ADMIN}
+    admin = {
+        c.command for c in Commands.ALL if c.access is Commands.Access.ADMIN
+    }
     assert adminlog.LOGGED | adminlog.READ_ONLY == admin
     assert not adminlog.LOGGED & adminlog.READ_ONLY
 

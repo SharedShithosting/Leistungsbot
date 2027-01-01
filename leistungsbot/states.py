@@ -25,7 +25,9 @@ if TYPE_CHECKING:
 
 class LeistungsState(StatesGroup):
     # Just name variables differently
-    normalLocation = State()  # creating instances of State class is enough from now
+    normalLocation = (
+        State()
+    )  # creating instances of State class is enough from now
     konkurrenzLocation = State()
     zusatzLocation = State()
     searchLocation = State()

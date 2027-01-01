@@ -77,8 +77,11 @@ def test_a_new_file_gets_the_whole_schema(db):
         "admin_log",
         "leistungstag",
         "location_rating",
+        "location_votes",
         "locations",
         "members",
+        "nomination_options",
+        "nominations",
         "participants",
         "roles",
     ]
@@ -136,7 +139,9 @@ def test_an_unknown_location_is_none(db):
 def test_the_same_place_twice_is_a_duplicate(db):
     add_location(db)
 
-    assert db.addLocation("place-a", "Bar A") == LeistungsReturnCodes.DB_DUPLICATE
+    assert (
+        db.addLocation("place-a", "Bar A") == LeistungsReturnCodes.DB_DUPLICATE
+    )
     assert len(db.getAllLocations()) == 1
 
 
@@ -349,7 +354,9 @@ def test_state_filters(db):
     closed_key = add_leistungstag(db, poll_id=2)
     db.closeLeistungstag(closed_key)
 
-    assert [lt["key"] for lt in db.getLeistungsTags(state=LeistungsTagState.OPEN)] == [
+    assert [
+        lt["key"] for lt in db.getLeistungsTags(state=LeistungsTagState.OPEN)
+    ] == [
         open_key,
     ]
 

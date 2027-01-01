@@ -40,7 +40,9 @@ def test_location_leads_to_the_date_suggestion(app):
 def test_poll_question_says_konkurrenz(app):
     support.send_command(app, "/konkurrenzpoll")
     support.send_command(app, "Bar A")
-    date_str = support.callback_payloads(support.last_markup(app))[0]["🍻poll_date"]
+    date_str = support.callback_payloads(support.last_markup(app))[0][
+        "🍻poll_date"
+    ]
 
     support.press(app, {"🍻poll_date": date_str})
 
@@ -52,9 +54,13 @@ def test_poll_question_says_konkurrenz(app):
 def test_publishing_stores_a_konkurrenz_leistungstag(app, db):
     support.send_command(app, "/konkurrenzpoll")
     support.send_command(app, "Bar A")
-    date_str = support.callback_payloads(support.last_markup(app))[0]["🍻poll_date"]
+    date_str = support.callback_payloads(support.last_markup(app))[0][
+        "🍻poll_date"
+    ]
     support.press(app, {"🍻poll_date": date_str})
-    token = support.callback_payloads(support.last_markup(app))[-1]["🍻publish"]
+    token = support.callback_payloads(support.last_markup(app))[-1][
+        "🍻publish"
+    ]
 
     support.press(app, {"🍻publish": token})
 

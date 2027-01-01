@@ -39,7 +39,8 @@ def job(method):
             try:
                 self.bot.send_message(
                     lc.config["chat_id"],
-                    f"Hi Devs!!\nDa Job {method.__name__} is eingangen:\n" f"{error}",
+                    f"Hi Devs!!\nDa Job {method.__name__} is eingangen:\n"
+                    f"{error}",
                 )
             except Exception:
                 logging.exception("could not tell the devs about the job")

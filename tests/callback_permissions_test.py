@@ -211,7 +211,9 @@ def test_the_presser_is_asked_about_and_not_the_carrier(app):
 
     support.press(app, {"🍻open": OPEN_KEY}, user_id=support.ADMIN_USER_ID)
 
-    asked = [args[1] for name, args, _ in app.outbox if name == "get_chat_member"]
+    asked = [
+        args[1] for name, args, _ in app.outbox if name == "get_chat_member"
+    ]
     assert asked, "nobody's permission was checked at all"
     assert support.BOT_USER_ID not in asked
     assert asked == [support.ADMIN_USER_ID] * len(asked)

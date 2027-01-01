@@ -59,11 +59,14 @@ class VereinHandlers:
             return value.strftime(self.helper.dateformat)
 
         lines = [f"Mitglieder ({len(active)})"]
-        lines += [f"{m['name']}, dabei seit {day(m['joined'])}" for m in active]
+        lines += [
+            f"{m['name']}, dabei seit {day(m['joined'])}" for m in active
+        ]
         if former:
             lines += ["", f"Ausgetreten ({len(former)})"]
             lines += [
-                f"{m['name']}, {day(m['joined'])} bis {day(m['left'])}" for m in former
+                f"{m['name']}, {day(m['joined'])} bis {day(m['left'])}"
+                for m in former
             ]
         markup = self.helper.buttons(
             [(f"➖ {m['name']}", {"🍻member": m["key"]}) for m in active]

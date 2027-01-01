@@ -84,7 +84,9 @@ class AttendanceHandlers:
             call.from_user,
             "noshow",
             event,
-            no_show=[m["name"] for m in attendance if m["coming"] and not m["came"]],
+            no_show=[
+                m["name"] for m in attendance if m["coming"] and not m["came"]
+            ],
             unannounced=[
                 m["name"] for m in attendance if m["came"] and not m["coming"]
             ],

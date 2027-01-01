@@ -31,6 +31,7 @@ from telegram_bot_calendar import DetailedTelegramCalendar
 from leistungsbot import leistungs_calendar
 from leistungsbot import leistungs_config as lc
 from leistungsbot import mentions
+from leistungsbot import vorschlag
 from leistungsbot.google_place import Places
 from leistungsbot.leistungs_db import LeistungsDB
 from leistungsbot.leistungs_returns import LeistungsReturnCodes
@@ -63,6 +64,7 @@ class LeistungsTyp(IntEnum):
     NORMAL = 1
     KONKURENZ = 2
     ZUSATZ = 3
+    JAHRES = 4
 
 
 class Helper:
@@ -285,8 +287,12 @@ class Helper:
         return True
 
     def location_keyboard(self):
+        locations = self.db.getVirgineLocations()
+        if not locations:
+            # telegram turns down a keyboard without buttons
+            return None
         markup = ReplyKeyboardMarkup(row_width=1, one_time_keyboard=True)
-        for location in self.db.getVirgineLocations():
+        for location in locations:
             markup.add(KeyboardButton(location[0]))
         return markup
 
@@ -301,21 +307,56 @@ class Helper:
         return markup
 
     def virgine_location_button(self):
-        markup = InlineKeyboardMarkup(row_width=1)
-        for location in self.db.getVirgineLocations():
-            markup.add(
-                InlineKeyboardButton(
-                    location[0],
-                    callback_data=json.dumps({"🍻location": location[1]}),
-                ),
-            )
-        return markup
+        return self.buttons(
+            [
+                (
+                    (
+                        f"{location['name']} ({location['votes']} 👍)"
+                        if location["votes"]
+                        else location["name"]
+                    ),
+                    {"🍻location": location["key"]},
+                )
+                for location in self.db.getWishlist()
+            ],
+        )
+
+    def upvote_button(self, location_key: int):
+        votes = self.db.getLocationVotes(location_key)
+        return self.buttons(
+            [(f"👍 Do wü i hi ({votes})", {"🍻upvote": location_key})],
+        )
+
+    def suggestion_buttons(self, type: LeistungsTyp, again: bool = False):
+        """! A few locations to start a poll with
+
+        @param again Random ones, somebody did not like the first
+        @returns `None` when there is nothing to suggest
+        """
+        candidates = self.db.getWishlist()
+        if not candidates:
+            return None
+        if again:
+            picks = vorschlag.roll(candidates)
+        else:
+            latest = self.db.getLatest()
+            last = latest and self.db.getLocationInfoByKey(latest["location"])
+            picks = vorschlag.suggest(candidates, last)
+        buttons = [
+            (f"💡 {c['name']}", {"🍻suggest": [c["key"], int(type)]})
+            for c in picks
+        ]
+        if len(candidates) > len(picks):
+            buttons.append(("🎲 Wos aundas", {"🍻suggest_more": int(type)}))
+        return self.buttons(buttons)
 
     def polls_button(self, leistungstage, additional_button=False):
         markup = InlineKeyboardMarkup(row_width=1)
         if leistungstage:
             for leistungstag in leistungstage:
-                callback_key = "🍻closed" if leistungstag["closed"] == 1 else "🍻open"
+                callback_key = (
+                    "🍻closed" if leistungstag["closed"] == 1 else "🍻open"
+                )
                 markup.add(
                     InlineKeyboardButton(
                         self.db.getLocationName(leistungstag["location"]),
@@ -446,7 +487,9 @@ class Helper:
         markup = InlineKeyboardMarkup(row_width=1)
         for i in range(len(history)):
             name = (
-                str(i + 1) + "." + str(self.db.getLocationName(history[i]["location"]))
+                str(i + 1)
+                + "."
+                + str(self.db.getLocationName(history[i]["location"]))
             )
             markup.add(
                 InlineKeyboardButton(
@@ -581,8 +624,10 @@ class Helper:
         elif type == LeistungsTyp.KONKURENZ:
             question = f'Konkurrenz Leistungstag {count}: am {date_str} in "{location}"'
         elif type == LeistungsTyp.ZUSATZ:
+            question = f'Leistungstag Zusatztermin {count}: am {date_str} in "{location}"'
+        elif type == LeistungsTyp.JAHRES:
             question = (
-                f'Leistungstag Zusatztermin {count}: am {date_str} in "{location}"'
+                f'Jahresleistungstag {count}: am {date_str} in "{location}"'
             )
         else:
             question = "Keine Ahnung wos wia grad polln..."
@@ -636,11 +681,17 @@ class Helper:
             self.approve_location_button(rand_id, index),
         )
 
-    def add_location(self, rand_id, index) -> LeistungsReturnCodes:
+    def add_location(
+        self,
+        rand_id,
+        index,
+        added_by: int | None = None,
+    ) -> LeistungsReturnCodes:
         data = self.load_from_rand_file(rand_id)
         return self.db.addLocation(
             data[index]["place_id"],
             data[index]["name"],
+            added_by,
         )
 
     def backup_filename(self, now: datetime = None) -> str:
@@ -725,13 +776,16 @@ class Helper:
         info = self.db.getLocationInfoByKey(ld["location"])
         rating = self.db.getAvgLocationRating(info["name"])
 
-        message = f"""*{self.escape_markdown(info.get('name'))}*""" + self.escape_markdown(
-            f"""
+        message = (
+            f"""*{self.escape_markdown(info.get('name'))}*"""
+            + self.escape_markdown(
+                f"""
 {ld['date'].strftime(self.dateformat)}
 {self.get_stars(rating)}
 {info.get('address')}
 {info.get('phone')}
 {info.get('url')}""",
+            )
         )
 
         self.bot.send_message(
@@ -744,16 +798,22 @@ class Helper:
         info = self.db.getLocationInfoByKey(location_key)
         self.send_location_info(chat_id, info["google-place-id"])
 
-        message = f"""*{self.escape_markdown(info.get('name'))}*""" + self.escape_markdown(
-            f"""
+        message = (
+            f"""*{self.escape_markdown(info.get('name'))}*"""
+            + self.escape_markdown(
+                f"""
 {info.get('address')}
 {info.get('phone')}
 {info.get('url')}""",
+            )
         )
         self.bot.send_message(
             chat_id,
             message,
             parse_mode="MarkdownV2",
+            reply_markup=(
+                None if info["visited"] else self.upvote_button(location_key)
+            ),
         )
 
     def send_purge_info(self, chat_id, leistungstag_key: int):
@@ -761,13 +821,16 @@ class Helper:
         info = self.db.getLocationInfoByKey(ld["location"])
         rating = self.db.getAvgLocationRating(info["name"])
 
-        message = f"""*{self.escape_markdown(info.get('name'))}*""" + self.escape_markdown(
-            f"""
+        message = (
+            f"""*{self.escape_markdown(info.get('name'))}*"""
+            + self.escape_markdown(
+                f"""
 {ld['date'].strftime(self.dateformat)}
 {self.get_stars(rating)}
 {info.get('address')}
 {info.get('phone')}
 {info.get('url')}""",
+            )
         )
 
         self.bot.send_message(

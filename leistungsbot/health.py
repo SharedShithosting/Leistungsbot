@@ -56,7 +56,11 @@ class Watchdog:
     def check(self) -> bool:
         """! @returns Whether everything is still going"""
         now = self.clock()
-        stuck = [part for part, beat in self.beats.items() if now - beat > self.max_age]
+        stuck = [
+            part
+            for part, beat in self.beats.items()
+            if now - beat > self.max_age
+        ]
         if stuck:
             self.file.unlink(missing_ok=True)
             self.on_hang(stuck)

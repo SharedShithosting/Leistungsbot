@@ -70,7 +70,9 @@ def test_a_finished_search_cleans_up(app):
     support.send_command(app, "/add_location")
     support.send_command(app, "Some Unknown Bar")
 
-    rand_id = support.callback_payloads(support.last_markup(app))[0]["🍻search"]
+    rand_id = support.callback_payloads(support.last_markup(app))[0][
+        "🍻search"
+    ]
     support.press(app, {"🍻search": rand_id})
     support.press(app, {"🍻select": rand_id})
 
@@ -91,7 +93,9 @@ def test_an_abandoned_search_cleans_up(app):
 def test_a_rejected_dry_run_cleans_up(app):
     support.send_command(app, "/leistungspoll")
     support.send_command(app, "Bar A")
-    date_str = support.callback_payloads(support.last_markup(app))[0]["🍻poll_date"]
+    date_str = support.callback_payloads(support.last_markup(app))[0][
+        "🍻poll_date"
+    ]
     support.press(app, {"🍻poll_date": date_str})
 
     assert scratch_files(app), "nothing was written, test proves nothing"

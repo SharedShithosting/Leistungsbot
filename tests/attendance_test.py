@@ -264,7 +264,9 @@ def test_done_is_logged_and_takes_the_keyboard_away(live, evening):
     (entry,) = live.db.getAdminLog(5)
     assert (entry["action"], entry["leistungstag"]) == ("noshow", evening)
     assert entry["details"] == {"no_show": ["Bertl"], "location": "Bar A"}
-    assert "reply_markup" not in (live.bot.edit_message_reply_markup.call_args.kwargs)
+    assert "reply_markup" not in (
+        live.bot.edit_message_reply_markup.call_args.kwargs
+    )
 
 
 def test_a_leistungstag_without_votes_is_not_asked_about(live, jobs):
@@ -391,7 +393,9 @@ def test_points_for_coming_rating_and_suggesting(season):
     alma, bertl = board(season)
 
     assert (alma.name, alma.points) == ("Alma", 3 * points.ATTENDED)
-    assert bertl.points == (2 * points.ATTENDED + points.RATED + points.SUGGESTED)
+    assert bertl.points == (
+        2 * points.ATTENDED + points.RATED + points.SUGGESTED
+    )
 
 
 def test_a_streak_ends_with_the_evening_missed(season):

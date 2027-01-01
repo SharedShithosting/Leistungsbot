@@ -105,7 +105,9 @@ def test_sneaky_closepoll_stays_quiet(app):
     support.assert_no_dev_error(app)
     support.assert_not_said(app, PUBLIC_CLOSE_MESSAGE)
     app.bot.send_animation.assert_called_once()
-    assert "De Poll is zua" in app.bot.send_animation.call_args.kwargs["caption"]
+    assert (
+        "De Poll is zua" in app.bot.send_animation.call_args.kwargs["caption"]
+    )
 
 
 def test_telegram_refusing_to_stop_the_poll_is_survived(app, db):

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
+from leistungsbot import adminlog
 from leistungsbot import leistungs_config as lc
 from leistungsbot.BotHelper import LeistungsTyp
 from leistungsbot.BotHelper import is_scratch_id
@@ -44,6 +45,9 @@ ADMIN_CALLBACKS = frozenset(
         "member",
         "role",
         "role_to",
+        "suggest",
+        "suggest_more",
+        "winner",
     },
 )
 
@@ -58,6 +62,10 @@ METHODS = {
     "role": "press_role",
     "role_to": "press_role_to",
     "rate": "press_rate",
+    "upvote": "press_upvote",
+    "suggest": "press_suggest",
+    "suggest_more": "press_suggest_more",
+    "winner": "press_winner",
 }
 
 #: What the admin log calls a published leistungstag: the command behind it
@@ -65,6 +73,7 @@ PUBLISHED_BY = {
     LeistungsTyp.NORMAL: "leistungspoll",
     LeistungsTyp.KONKURENZ: "konkurrenzpoll",
     LeistungsTyp.ZUSATZ: "zusatzpoll",
+    LeistungsTyp.JAHRES: adminlog.JAHRESLEISTUNGSTAG,
 }
 
 
@@ -198,7 +207,11 @@ class CallbackHandlers:
                             ),
                         )
                 else:
-                    res = self.helper.add_location(val[0], val[1])
+                    res = self.helper.add_location(
+                        val[0],
+                        val[1],
+                        call.from_user.id,
+                    )
                     # add_location consumed the scratch file
                     self.forget_scratch(call, val[0])
                     if res == LeistungsReturnCodes.DB_DUPLICATE:

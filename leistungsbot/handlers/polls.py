@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from datetime import date
 
@@ -36,6 +37,7 @@ class PollHandlers:
                 LeistungsState.normalLocation,
                 message.chat.id,
             )
+            self.suggest_locations(message, LeistungsTyp.NORMAL)
             self.bot.send_message(
                 message.chat.id,
                 "Schick de nexte location muaz",
@@ -78,6 +80,7 @@ class PollHandlers:
                 LeistungsState.konkurrenzLocation,
                 message.chat.id,
             )
+            self.suggest_locations(message, LeistungsTyp.KONKURENZ)
             self.bot.send_message(
                 message.chat.id,
                 "Schick de nexte location muaz",
@@ -90,16 +93,8 @@ class PollHandlers:
         try:
             location = self.process_poll_location(message)
             if location:
-                self.context_of(message).poller = PersistantLeistungsTagPoller(
-                    self.helper,
-                    message.chat.id,
-                    location,
-                    LeistungsTyp.NORMAL,
-                )
-                self.helper.bot.reply_to(
-                    message,
-                    "Für wann wollen ma pollen?",
-                    reply_markup=self.helper.date_suggester(),
+                self.start_poller(
+                    message, message, location, LeistungsTyp.NORMAL
                 )
         except Exception as error:
             self.helper.report_error(message, error)
@@ -108,16 +103,8 @@ class PollHandlers:
         try:
             location = self.process_poll_location(message)
             if location:
-                self.context_of(message).poller = PersistantLeistungsTagPoller(
-                    self.helper,
-                    message.chat.id,
-                    location,
-                    LeistungsTyp.KONKURENZ,
-                )
-                self.helper.bot.reply_to(
-                    message,
-                    "Für wann wollen ma pollen?",
-                    reply_markup=self.helper.date_suggester(),
+                self.start_poller(
+                    message, message, location, LeistungsTyp.KONKURENZ
                 )
         except Exception as error:
             self.helper.report_error(message, error)
@@ -126,15 +113,93 @@ class PollHandlers:
         try:
             location = self.process_poll_location(message)
             if location:
-                self.context_of(message).poller = PersistantLeistungsTagPoller(
-                    self.helper,
-                    message.chat.id,
-                    location,
-                    LeistungsTyp.ZUSATZ,
+                self.start_poller(
+                    message, message, location, LeistungsTyp.ZUSATZ
                 )
-                self.helper.pick_date(message.chat.id)
         except Exception as error:
             self.helper.report_error(message, error)
+
+    def suggest_locations(self, message, type: LeistungsTyp) -> None:
+        markup = self.helper.suggestion_buttons(type)
+        if markup:
+            self.bot.send_message(
+                message.chat.id,
+                "Waunst ned wast wohi, wia warats damit?",
+                reply_markup=markup,
+            )
+
+    def press_suggest(self, call, val) -> bool:
+        key, type = val
+        # the question after the suggestions has been answered with this
+        self.bot.delete_state(call.from_user.id, call.message.chat.id)
+        self.start_poller(
+            call,
+            call.message,
+            self.helper.db.getLocationName(key),
+            LeistungsTyp(type),
+        )
+        return False
+
+    def press_suggest_more(self, call, type) -> bool:
+        self.bot.edit_message_reply_markup(
+            call.message.chat.id,
+            call.message.message_id,
+            reply_markup=self.helper.suggestion_buttons(
+                LeistungsTyp(type),
+                again=True,
+            ),
+        )
+        return True
+
+    def start_poller(
+        self,
+        update,
+        message,
+        location: str,
+        type: LeistungsTyp,
+    ) -> None:
+        """! Goes on to the date, now that the location is known
+
+        @param update The message or button press that decided it
+        @param message What to reply to
+        """
+        self.context_of(update).poller = PersistantLeistungsTagPoller(
+            self.helper,
+            message.chat.id,
+            location,
+            type,
+        )
+        self.warn_if_closed(message.chat.id, location)
+        if type == LeistungsTyp.ZUSATZ:
+            self.helper.pick_date(message.chat.id)
+            return
+        self.bot.reply_to(
+            message,
+            "Für wann wollen ma pollen?",
+            reply_markup=self.helper.date_suggester(),
+        )
+
+    def warn_if_closed(self, chat_id, location: str) -> None:
+        """! Points out a location that is closed at the moment (#120)"""
+        try:
+            info = self.helper.db.getLocationInfo(location)
+            status = self.helper.google.getBusinessStatus(
+                info["google-place-id"],
+            )
+        except Exception:
+            # not worth stopping for, the opening hours are checked as well
+            logging.warning("could not check %s", location, exc_info=True)
+            return
+        if status == "CLOSED_TEMPORARILY":
+            self.bot.send_message(
+                chat_id,
+                f"Obacht, {location} hot vorübergehend zua.",
+            )
+        elif status == "CLOSED_PERMANENTLY":
+            self.bot.send_message(
+                chat_id,
+                f"Obacht, {location} hot fia immer zuagsperrt.",
+            )
 
     def cal(self, call):
         result, key, step = DetailedTelegramCalendar(
@@ -211,7 +276,8 @@ class PollHandlers:
             if open_state[0] == Openness.CLOSED:
                 self.bot.send_message(
                     call.message.chat.id,
-                    "I glaub ned, dass de offn hom. Bist da sicha?\n\n" + open_state[1],
+                    "I glaub ned, dass de offn hom. Bist da sicha?\n\n"
+                    + open_state[1],
                     reply_markup=self.helper.check_open_hours_keyboard(
                         "Des passt so, i kenn mi aus",
                     ),

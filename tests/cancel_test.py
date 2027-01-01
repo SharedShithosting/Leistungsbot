@@ -24,7 +24,9 @@ from leistungsbot.states import LeistungsState
 from tests import support
 
 ALL_STATES = sorted(
-    name for name, value in vars(LeistungsState).items() if isinstance(value, State)
+    name
+    for name, value in vars(LeistungsState).items()
+    if isinstance(value, State)
 )
 
 
@@ -83,7 +85,9 @@ def test_cancel_takes_the_keyboard_away(app, state_name):
         for name, _, kwargs in app.outbox
         if name == "send_message" and kwargs.get("reply_markup") is not None
     ]
-    assert any(type(markup).__name__ == "ReplyKeyboardRemove" for markup in removals)
+    assert any(
+        type(markup).__name__ == "ReplyKeyboardRemove" for markup in removals
+    )
 
 
 def test_cancel_without_a_state_is_harmless(app):
@@ -119,7 +123,9 @@ def test_cancel_without_a_state_takes_the_keyboard_away(app):
         for name, _, kwargs in app.outbox
         if name == "send_message" and kwargs.get("reply_markup") is not None
     ]
-    assert any(type(markup).__name__ == "ReplyKeyboardRemove" for markup in removals)
+    assert any(
+        type(markup).__name__ == "ReplyKeyboardRemove" for markup in removals
+    )
 
 
 def test_cancel_still_wins_against_the_state_handlers(app):
@@ -174,7 +180,9 @@ def test_the_cancel_button_does_not_clear_somebody_else(app):
     support.press(app, {"🍻cancel": None}, user_id=support.ADMIN_USER_ID)
 
     assert support.state_of(app) is None
-    assert support.state_of(app, user_id=other) == "LeistungsState:rateLocation"
+    assert (
+        support.state_of(app, user_id=other) == "LeistungsState:rateLocation"
+    )
 
 
 def test_the_cancel_button_from_an_unknown_location(app, db):
@@ -228,4 +236,6 @@ def test_cancel_only_clears_the_sender(app):
     support.send_command(app, "/cancel")
 
     assert support.state_of(app) is None
-    assert support.state_of(app, user_id=other) == "LeistungsState:rateLocation"
+    assert (
+        support.state_of(app, user_id=other) == "LeistungsState:rateLocation"
+    )
