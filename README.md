@@ -118,6 +118,26 @@ tell it who is in there otherwise.
 What the admins do is written down, `/adminlog` shows the latest entries.
 
 
+### Trying things out
+
+`/testmodus` in a private chat with the bot lets an admin try things out
+without anybody noticing, and ends it again. Until then that chat works on a
+copy of the database and without the calendar. What the bot would send to
+another chat or person arrives in the private chat instead, below a line that
+says where it would have gone. A poll published that way can be voted on and
+closed like a real one. Messages that are really in the other chats are left
+alone, the bot only says what would happen to them.
+
+Everybody else, the groups and the scheduler go on as usual meanwhile. What
+was tried out is gone when the mode ends, and its buttons stop working. The
+mode stays on when the bot restarts. Only the polls sent before that can no
+longer be voted on or closed.
+
+It cannot show what depends on telegram or on other people: whether the bot
+has the rights it needs in a group, invite links, and votes by several people.
+What the scheduler sends cannot be tried out this way either.
+
+
 ## Running it
 
 The container is the intended way. It needs a config file and a volume for

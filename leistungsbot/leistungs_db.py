@@ -82,7 +82,11 @@ class Change(Enum):
 
 
 class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
-    def __init__(self):
+    def __init__(self, file: Path | None = None):
+        """! @param file Another database than the configured one. It has to
+        exist: a copy that was deleted must not come back empty.
+        """
+        self.file = file
         self.google = Places()
         self.connections = threading.local()
         #: Called with (`Change`, the leistungstag row) after every write to
@@ -135,12 +139,16 @@ class LeistungsDB(MemberTables, ApplicationTables, LocationTables):
         self.connections.mydb = connection
 
     def path(self) -> Path:
+        if self.file:
+            return self.file
         return Path(lc.config["sqlite"]["path"]).expanduser()
 
     def connect(self) -> bool:
         """! Opens the database, creating it from schema.sql if it is new"""
         try:
             path = self.path()
+            if self.file and not path.exists():
+                raise FileNotFoundError(path)
             path.parent.mkdir(parents=True, exist_ok=True)
             self.mydb = sqlite3.connect(path, isolation_level=None)
             self.mydb.execute("PRAGMA foreign_keys = ON;")
