@@ -173,7 +173,10 @@ class BewertungHandlers:
         return False
 
     def save_rating(
-        self, user, leistungstag: Leistungstag, given: dict
+        self,
+        user,
+        leistungstag: Leistungstag,
+        given: dict,
     ) -> str:
         """! @returns What to tell them"""
         db = self.helper.db

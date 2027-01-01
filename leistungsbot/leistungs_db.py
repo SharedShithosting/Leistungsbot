@@ -113,7 +113,9 @@ class LeistungsDB(
         self.listeners.append(listener)
 
     def announce(
-        self, change: Change, leistungstag: Leistungstag | None
+        self,
+        change: Change,
+        leistungstag: Leistungstag | None,
     ) -> None:
         """! Tells the listeners about one write
 

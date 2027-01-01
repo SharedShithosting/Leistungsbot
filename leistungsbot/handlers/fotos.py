@@ -173,7 +173,9 @@ class FotoHandlers:
         return False
 
     def photo_caption(
-        self, kind: str, leistungstag: Leistungstag
+        self,
+        kind: str,
+        leistungstag: Leistungstag,
     ) -> str | None:
         if kind == ALBUM:
             return None
