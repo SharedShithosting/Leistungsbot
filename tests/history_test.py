@@ -84,14 +84,14 @@ def test_selecting_an_entry_shows_the_info_card(app, db):
 
     support.assert_no_dev_error(app)
     db.getLeistungstag.assert_called_with(10)
-    db.getAvgLocationRating.assert_called_with(LOCATION_A["name"])
+    db.getAvgLocationRating.assert_called_with(LOCATION_A.name)
 
     card = support.sent_texts(app)[-1]
     assert card.startswith("*Bar A*")
     assert "04" in card and "08" in card and "2026" in card  # escaped date
     assert "🌕🌕🌕🌕🌑" in card  # rating 4.0 out of 5
-    assert LOCATION_A["address"] in card
-    assert LOCATION_A["phone"] in card
+    assert LOCATION_A.address in card
+    assert LOCATION_A.phone in card
     assert app.bot.send_message.call_args.kwargs["parse_mode"] == "MarkdownV2"
 
 

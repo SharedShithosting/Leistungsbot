@@ -19,6 +19,7 @@ from telebot.types import InlineKeyboardMarkup
 
 from leistungsbot import kriterien
 from leistungsbot.BotHelper import LeistungsTyp
+from leistungsbot.rows import Leistungstag
 
 
 class BewertungHandlers:
@@ -64,16 +65,16 @@ class BewertungHandlers:
         @returns Whether there is such a leistungstag in the past
         """
         leistungstag = self.helper.db.getLeistungstag(key)
-        if leistungstag is None or leistungstag["date"] > date.today():
+        if leistungstag is None or leistungstag.date > date.today():
             return False
         self.start_rating(update, chat.id, leistungstag)
         return True
 
     def start_rating(self, update, chat_id, leistungstag) -> None:
-        self.helper.send_location_info2(chat_id, leistungstag["location"])
+        self.helper.send_location_info2(chat_id, leistungstag.location)
         # what was pressed on an earlier message does not show on this one
-        self.context_of(update).ratings.pop(leistungstag["key"], None)
-        text, markup = self.rating_form(leistungstag["key"], {})
+        self.context_of(update).ratings.pop(leistungstag.key, None)
+        text, markup = self.rating_form(leistungstag.key, {})
         self.bot.send_message(chat_id, text, reply_markup=markup)
 
     def rating_form(self, key: int, given: dict[str, int]):
@@ -152,7 +153,7 @@ class BewertungHandlers:
         if self.is_a_stranger(call.from_user, chat_id):
             return False
         leistungstag = db.getLeistungstag(key)
-        if leistungstag is None or leistungstag["date"] > date.today():
+        if leistungstag is None or leistungstag.date > date.today():
             self.bot.send_message(chat_id, "Den Leistungstag gibts nimma.")
             return False
         context = self.context_of(call)
@@ -161,7 +162,7 @@ class BewertungHandlers:
             given = context.ratings.pop(key, None)
             if given:
                 answer = self.save_rating(call.from_user, leistungstag, given)
-            elif db.hasRated(leistungstag["location"], call.from_user.id):
+            elif db.hasRated(leistungstag.location, call.from_user.id):
                 answer = "Du host eh scho obgstimmt."
             else:
                 # after a restart the message may still show some
@@ -171,12 +172,17 @@ class BewertungHandlers:
         self.bot.send_message(chat_id, answer)
         return False
 
-    def save_rating(self, user, leistungstag: dict, given: dict) -> str:
+    def save_rating(
+        self,
+        user,
+        leistungstag: Leistungstag,
+        given: dict,
+    ) -> str:
         """! @returns What to tell them"""
         db = self.helper.db
         db.rememberMember(user.id, user.full_name)
         try:
-            db.rateByCriteria(leistungstag["location"], user.id, given)
+            db.rateByCriteria(leistungstag.location, user.id, given)
         except sqlite3.IntegrityError:
             return "WAHLBETRUG!! Du host schomoi obgstimmt."
         return "Danke, dei Bewertung is gspeichert!"

@@ -94,7 +94,7 @@ class InlineHandlers:
     ) -> InlineQueryResultVenue:
         info = self.helper.db.getLocationInfoByKey(key)
         # a venue shows nothing but its title and this
-        facts = [info["address"]]
+        facts = [info.address]
         if dates:
             days = [
                 day.strftime(self.helper.dateformat) for day in dates[-DATES:]
@@ -105,13 +105,13 @@ class InlineHandlers:
         if rating is not None:
             facts.append(f"{rating:.2f}/5")
         markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("🗺 Google Maps", url=info["url"]))
+        markup.add(InlineKeyboardButton("🗺 Google Maps", url=info.url))
         return InlineQueryResultVenue(
             str(key),
-            info["name"],
-            info["lat"],
-            info["lng"],
+            info.name,
+            info.lat,
+            info.lng,
             " · ".join(facts),
-            google_place_id=info["google-place-id"],
+            google_place_id=info.place_id,
             reply_markup=markup,
         )

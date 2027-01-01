@@ -15,6 +15,7 @@ import json
 from datetime import date
 from datetime import datetime
 
+from leistungsbot.rows import Leistungstag
 from leistungsbot.verein import Role
 
 #: Whether a row of `participants` stands for somebody who was there. The
@@ -140,19 +141,19 @@ class MemberTables:
             return None
         return [m for m in self.getAttendance(event) if not m["voted"]]
 
-    def getUnrated(self, leistungstag: dict) -> list[dict]:
+    def getUnrated(self, leistungstag: Leistungstag) -> list[dict]:
         """! Who was there and has not rated the location"""
         rated = {
             row[0]
             for row in self.cursor().execute(
                 'SELECT "member" FROM "location_rating" '
                 'WHERE "location" = ?;',
-                (leistungstag["location"],),
+                (leistungstag.location,),
             )
         }
         return [
             member
-            for member in self.getAttendance(leistungstag["key"])
+            for member in self.getAttendance(leistungstag.key)
             if member["came"] and member["key"] not in rated
         ]
 

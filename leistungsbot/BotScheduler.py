@@ -25,6 +25,8 @@ from leistungsbot import slideshow
 from leistungsbot.BotHelper import LeistungsTyp
 from leistungsbot.handlers.fotos import OFFICIAL
 from leistungsbot.leistungs_db import LeistungsTagState
+from leistungsbot.rows import Leistungstag
+from leistungsbot.rows import Location
 
 
 def job(method):
@@ -113,27 +115,27 @@ class Scheduler:
     def send_reminder(self, type: LeistungsTyp = None):
         polls = self.db.getOpenLeistungsTag(type) or []
         for poll in polls:
-            if (datetime.now() + timedelta(days=2)).date() == poll["date"]:
+            if (datetime.now() + timedelta(days=2)).date() == poll.date:
                 if self.helper.remind(
                     poll,
                     "Reminder. Übermorgen ises so weit, daun is endlich wieder Leistungstag.",
                 ):
-                    self.helper.log_action(None, "sendreminder", poll["key"])
+                    self.helper.log_action(None, "sendreminder", poll.key)
 
     @job
     def send_reservation(self, type: LeistungsTyp = None):
         polls = self.db.getClosedLeistungsTag(type) or []
         for poll in polls:
-            if poll.get("reserved"):
+            if poll.reserved:
                 continue
-            if (datetime.now() + timedelta(days=1)).date() == poll["date"]:
+            if (datetime.now() + timedelta(days=1)).date() == poll.date:
                 info = self.db.getLocationInfo(
-                    self.db.getLocationName(poll["location"]),
+                    self.db.getLocationName(poll.location),
                 )
                 self.bot.forward_message(
                     lc.config["leistungsadmin_id"],
                     lc.config["leistungschat_id"],
-                    poll["poll_id"],
+                    poll.poll_id,
                 )
                 self.bot.send_message(
                     lc.config["leistungsadmin_id"],
@@ -141,20 +143,24 @@ class Scheduler:
                     reply_markup=self.helper.reserved_button(poll),
                 )
 
-    def reservation_text(self, leistungstag: dict, info: dict) -> str:
+    def reservation_text(
+        self,
+        leistungstag: Leistungstag,
+        info: Location,
+    ) -> str:
         """! The nag, with everything needed for the call (#121)
 
         The phone number stays plain text: telegram makes it something to
         tap on by itself, and does not accept `tel:` links.
         """
-        phone = f" ({info['phone']})" if info["phone"] else ""
+        phone = f" ({info.phone})" if info.phone else ""
         text = f"Host eam e scho für moagn schiach reserviert{phone}?"
-        people = self.db.getParticipants(leistungstag["key"])
+        people = self.db.getParticipants(leistungstag.key)
         # nobody at all rather means that the votes were not recorded
         if people:
             seats = len(people) + (lc.config.get("reservation_margin") or 0)
             text += f" Tisch für {seats}."
-        return f"{text} {info['url']}"
+        return f"{text} {info.url}"
 
     @job
     def close_previous(self, type: LeistungsTyp = None):
@@ -164,21 +170,21 @@ class Scheduler:
             before=datetime.now(),
         )
         for prev in previous or []:
-            location = self.db.getLocationName(prev["location"])
+            location = self.db.getLocationName(prev.location)
             self.bot.send_message(
                 lc.config["leistungsadmin_id"],
                 f"Schaut so aus ois ob do a alter Leistungstag nuned geclosed worden is...I schlias {location} fia eich.",
             )
-            self.db.closeLeistungstag(prev["key"])
+            self.db.closeLeistungstag(prev.key)
             self.helper.log_action(
                 None,
                 "closepoll",
-                prev["key"],
+                prev.key,
                 location=location,
             )
             self.bot.stop_poll(
                 lc.config["leistungschat_id"],
-                prev["poll_id"],
+                prev.poll_id,
             )
 
     @job
@@ -195,20 +201,20 @@ class Scheduler:
         self.helper.send_backup(chat_id)
         self.helper.log_action(None, "backup")
 
-    def yesterdays(self) -> list[dict]:
+    def yesterdays(self) -> list[Leistungstag]:
         """! The leistungstage whose votes are known, from yesterday"""
         yesterday = (datetime.now() - timedelta(days=1)).date()
         return [
             leistungstag
             for leistungstag in self.db.getLeistungstageByDate(yesterday) or []
-            if leistungstag["telegram_poll_id"]
+            if leistungstag.telegram_poll_id
         ]
 
     @job
     def ask_for_no_shows(self) -> None:
         """! Lets the admins correct who was there (#122)"""
         for leistungstag in self.yesterdays():
-            if self.db.getParticipants(leistungstag["key"]):
+            if self.db.getParticipants(leistungstag.key):
                 self.helper.ask_who_came(
                     lc.config["leistungsadmin_id"],
                     leistungstag,
@@ -223,7 +229,7 @@ class Scheduler:
         link that opens that chat and starts the rating.
         """
         for leistungstag in self.yesterdays():
-            name = self.db.getLocationName(leistungstag["location"])
+            name = self.db.getLocationName(leistungstag.location)
             unreachable = []
             for member in self.db.getUnrated(leistungstag):
                 try:
@@ -231,7 +237,7 @@ class Scheduler:
                         member["user_id"],
                         f"Wia woas gestern in {name}?",
                         reply_markup=self.helper.buttons(
-                            [("🌕 Bewerten", {"🍻rate": leistungstag["key"]})],
+                            [("🌕 Bewerten", {"🍻rate": leistungstag.key})],
                         ),
                     )
                 except Exception:
@@ -246,13 +252,17 @@ class Scheduler:
             if unreachable:
                 self.ask_in_the_group(leistungstag, unreachable)
 
-    def ask_in_the_group(self, leistungstag: dict, members: list) -> None:
+    def ask_in_the_group(
+        self,
+        leistungstag: Leistungstag,
+        members: list,
+    ) -> None:
         markup = telebot.types.InlineKeyboardMarkup()
         markup.add(
             telebot.types.InlineKeyboardButton(
                 "🌕 Bewerten",
                 url=f"https://t.me/{self.bot.get_me().username}"
-                f"?start=rate_{leistungstag['key']}",
+                f"?start=rate_{leistungstag.key}",
             ),
         )
         self.bot.send_message(
@@ -269,8 +279,7 @@ class Scheduler:
         day = (datetime.now() - timedelta(days=days_ago)).date()
         for leistungstag in self.db.getLeistungstageByDate(day) or []:
             there = {
-                photo["kind"]
-                for photo in self.db.getPhotos(leistungstag["key"])
+                photo["kind"] for photo in self.db.getPhotos(leistungstag.key)
             }
             missing = [
                 name for kind, name in OFFICIAL.items() if kind not in there
@@ -365,21 +374,21 @@ class Scheduler:
             self.on_tick()
             try:
                 status = self.helper.google.getBusinessStatus(
-                    location["google-place-id"],
+                    location.place_id,
                 )
             except Exception:
                 logging.warning(
                     "could not check %s",
-                    location["name"],
+                    location.name,
                     exc_info=True,
                 )
                 continue
-            if status == "CLOSED_PERMANENTLY" and not location["closed_down"]:
-                self.db.setLocationClosedDown(location["key"], True)
-                gone.append(location["name"])
-            elif status == "OPERATIONAL" and location["closed_down"]:
-                self.db.setLocationClosedDown(location["key"], False)
-                back.append(location["name"])
+            if status == "CLOSED_PERMANENTLY" and not location.closed_down:
+                self.db.setLocationClosedDown(location.key, True)
+                gone.append(location.name)
+            elif status == "OPERATIONAL" and location.closed_down:
+                self.db.setLocationClosedDown(location.key, False)
+                back.append(location.name)
 
         lines = []
         if gone:

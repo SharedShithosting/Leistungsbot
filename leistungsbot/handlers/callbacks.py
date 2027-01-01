@@ -117,7 +117,7 @@ class CallbackHandlers:
             call.from_user,
             action,
             key,
-            location=self.helper.db.getLocationName(leistungstag["location"]),
+            location=self.helper.db.getLocationName(leistungstag.location),
             **details,
         )
 
@@ -299,14 +299,14 @@ class CallbackHandlers:
             elif cmd == "purge":
                 # read now, there is nothing left to read afterwards
                 doomed = self.helper.db.getLeistungstag(val)
-                location = self.helper.db.getLocationName(doomed["location"])
+                location = self.helper.db.getLocationName(doomed.location)
                 deleted = self.helper.purge_leistungstag(val)
                 self.helper.log_action(
                     call.from_user,
                     "purge",
                     val,
                     location=location,
-                    date=doomed["date"].strftime(self.helper.dateformat),
+                    date=doomed.date.strftime(self.helper.dateformat),
                 )
                 if deleted:
                     self.bot.send_message(

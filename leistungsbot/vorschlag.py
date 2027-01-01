@@ -9,8 +9,7 @@
 Nothing about telegram or the database in here, so that the mini app (#110)
 can offer the same ones.
 
-A candidate is a dict with `key`, `name`, `votes`, `lat`, `lng` and
-`added_at`, as `LeistungsDB.getWishlist` returns them.
+The candidates are what `LeistungsDB.getWishlist` returns.
 """
 
 from __future__ import annotations
@@ -18,31 +17,33 @@ from __future__ import annotations
 import math
 import random
 
+from leistungsbot.rows import Location
+
 #: How many are offered at a time
 COUNT = 3
 
 
-def distance(a: dict, b: dict) -> float:
+def distance(a: Location, b: Location) -> float:
     """! How far apart two places are, good enough to compare within a city"""
-    east = (a["lng"] - b["lng"]) * math.cos(math.radians(a["lat"]))
-    return math.hypot(a["lat"] - b["lat"], east)
+    east = (a.lng - b.lng) * math.cos(math.radians(a.lat))
+    return math.hypot(a.lat - b.lat, east)
 
 
-def waiting_since(candidate: dict) -> tuple:
+def waiting_since(candidate: Location) -> tuple:
     """! Sorts by when a location was added
 
     The ones without a date were there before the bot wrote it down, so they
     come first, in the order of their keys.
     """
-    added_at = candidate["added_at"]
-    return added_at is not None, added_at or candidate["key"]
+    added_at = candidate.added_at
+    return added_at is not None, added_at or candidate.key
 
 
 def suggest(
-    candidates: list[dict],
-    last: dict | None,
+    candidates: list[Location],
+    last: Location | None,
     rng=random,
-) -> list[dict]:
+) -> list[Location]:
     """! The most wanted, the closest and the longest waiting one
 
     In that order. When two of them are the same location, or one cannot be
@@ -52,21 +53,21 @@ def suggest(
     """
     picks = []
 
-    wanted = [c for c in candidates if c["votes"]]
+    wanted = [c for c in candidates if c.votes]
     if wanted:
-        picks.append(max(wanted, key=lambda c: c["votes"]))
+        picks.append(max(wanted, key=lambda c: c.votes))
     if last and candidates:
         picks.append(min(candidates, key=lambda c: distance(c, last)))
     if candidates:
         picks.append(min(candidates, key=waiting_since))
 
     picks += rng.sample(candidates, len(candidates))
-    unique: dict[int, dict] = {}
+    unique: dict[int, Location] = {}
     for candidate in picks:
-        unique.setdefault(candidate["key"], candidate)
+        unique.setdefault(candidate.key, candidate)
     return list(unique.values())[:COUNT]
 
 
-def roll(candidates: list[dict], rng=random) -> list[dict]:
+def roll(candidates: list[Location], rng=random) -> list[Location]:
     """! Any of them, for when the first suggestions were not it"""
     return rng.sample(candidates, min(COUNT, len(candidates)))

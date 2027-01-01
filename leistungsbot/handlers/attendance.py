@@ -24,8 +24,8 @@ class AttendanceHandlers:
         db = self.helper.db
         key, asked_about = val
         leistungstag = db.getLeistungstag(key)
-        if leistungstag and leistungstag["location"] != asked_about:
-            name = db.getLocationName(leistungstag["location"])
+        if leistungstag and leistungstag.location != asked_about:
+            name = db.getLocationName(leistungstag.location)
             self.bot.send_message(
                 call.message.chat.id,
                 f"Der Leistungstag is jetzt in {name}. Host durt a reserviert?",
@@ -38,8 +38,8 @@ class AttendanceHandlers:
                 "Des woa scho erledigt.",
             )
             return False
-        name = db.getLocationName(leistungstag["location"])
-        day = leistungstag["date"].strftime(self.helper.dateformat)
+        name = db.getLocationName(leistungstag.location)
+        day = leistungstag.date.strftime(self.helper.dateformat)
         self.helper.log_action(
             call.from_user,
             adminlog.RESERVED,
@@ -49,7 +49,7 @@ class AttendanceHandlers:
         self.bot.send_message(
             lc.config["leistungschat_id"],
             f"Da Tisch fian {day} in {name} is reserviert!",
-            reply_to_message_id=leistungstag["poll_id"],
+            reply_to_message_id=leistungstag.poll_id,
         )
         return False
 
@@ -96,7 +96,7 @@ class AttendanceHandlers:
             unannounced=[
                 m["name"] for m in attendance if m["came"] and not m["coming"]
             ],
-            location=self.helper.db.getLocationName(leistungstag["location"]),
+            location=self.helper.db.getLocationName(leistungstag.location),
         )
         return False
 

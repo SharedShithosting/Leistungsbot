@@ -189,7 +189,7 @@ class PollHandlers:
         try:
             info = self.helper.db.getLocationInfo(location)
             status = self.helper.google.getBusinessStatus(
-                info["google-place-id"],
+                info.place_id,
             )
         except Exception:
             # not worth stopping for, the opening hours are checked as well
@@ -280,7 +280,7 @@ class PollHandlers:
                 LeistungsState.searchLocation,
                 message.chat.id,
             )
-        elif info["visited"]:
+        elif info.visited:
             self.bot.reply_to(
                 message,
                 "Do woan ma schomoi, i hoff du wast wost duast.",

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import html
 
+from leistungsbot.rows import Leistungstag
+
 #: What `text_for` puts a text into
 PARSE_MODE = "HTML"
 
@@ -24,14 +26,14 @@ def mentions(members: list[dict]) -> str:
     return ", ".join(mention(member) for member in members)
 
 
-def reminder(db, leistungstag: dict, text: str) -> str | None:
+def reminder(db, leistungstag: Leistungstag, text: str) -> str | None:
     """! A reminder that calls out who has not voted yet (#115)
 
     @param text What to say, as HTML
     @returns `text` on its own when the bot does not know who is missing,
              and `None` when nobody is
     """
-    missing = db.getMissingVoters(leistungstag["key"])
+    missing = db.getMissingVoters(leistungstag.key)
     if missing is None:
         return text
     if not missing:

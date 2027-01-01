@@ -15,6 +15,8 @@ from __future__ import annotations
 from datetime import date
 from datetime import datetime
 
+from leistungsbot.rows import Location
+
 #: Whether the group has been to a location, or is about to go. Asked of the
 #: leistungstage rather than stored (#58): a flag next to them was one more
 #: thing every writer had to remember, and purging one of two visits cleared
@@ -30,20 +32,27 @@ class LocationTables:
 
     # ─────────────────────────────── wish list ──────────────────────────────
 
-    def getWishlist(self) -> list[dict]:
+    def locations(self, rest: str, values: tuple = ()) -> list[Location]:
+        """! @param rest What follows the `FROM`"""
+        rows = self.cursor(dictionary=True).execute(
+            f'SELECT *, {VISITED} AS "been_there", '
+            '(SELECT COUNT(*) FROM "location_votes" '
+            'WHERE "location" = "locations"."key") AS "votes" '
+            f'FROM "locations" {rest};',
+            values,
+        )
+        return [Location.from_row(row) for row in rows.fetchall()]
+
+    def getWishlist(self) -> list[Location]:
         """! The locations to choose from, most wanted first
 
-        Each with its `votes`. Votes are kept when the group has been there,
+        Votes are kept when the group has been there,
         the location just is not on this list any more.
         """
-        cursor = self.cursor(dictionary=True)
-        cursor.execute(
-            'SELECT *, (SELECT COUNT(*) FROM "location_votes" '
-            'WHERE "location" = "locations"."key") AS "votes" '
-            f'FROM "locations" WHERE NOT {VISITED} AND "closed_down" = 0 '
-            'ORDER BY "votes" DESC, "name" COLLATE NOCASE;',
+        return self.locations(
+            f'WHERE NOT {VISITED} AND "closed_down" = 0 '
+            'ORDER BY "votes" DESC, "name" COLLATE NOCASE',
         )
-        return self.convert(cursor.fetchall()) or []
 
     def getLocationVotes(self, location: int) -> int:
         cursor = self.cursor()

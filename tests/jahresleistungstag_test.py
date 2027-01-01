@@ -152,8 +152,8 @@ def test_the_winner_becomes_a_jahresleistungstag(year):
 
     support.assert_no_dev_error(year)
     latest = year.db.getMostRecentLeistungstag()
-    assert latest["type"] == LeistungsTyp.JAHRES
-    assert year.db.getLocationName(latest["location"]) == "Bar A"
+    assert latest.type == LeistungsTyp.JAHRES
+    assert year.db.getLocationName(latest.location) == "Bar A"
     question = year.bot.send_poll.call_args.args[1]
     assert question.startswith("Jahresleistungstag")
     assert year.db.getHistoryCount(LeistungsTyp.JAHRES) == 2

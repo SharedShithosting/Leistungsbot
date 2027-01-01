@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 from datetime import date
 from datetime import datetime
 
@@ -17,6 +18,7 @@ import pytest
 from leistungsbot import vorschlag
 from leistungsbot.BotHelper import LeistungsTyp
 from tests import support
+from tests.fixtures import LOCATION_A
 
 ME = support.ADMIN_USER_ID
 
@@ -97,29 +99,30 @@ def test_the_list_remembers_who_added_a_location(live):
     support.press(live, {"🍻select": [rand_id, 0]})
 
     (location,) = live.db.getLocations()
-    assert location["added_by"] == ME
-    assert location["added_at"].date() == date.today()
+    assert location.added_by == ME
+    assert location.added_at.date() == date.today()
 
 
 # --- suggestions (#116) -------------------------------------------------
 
 
 def candidate(key, votes=0, lat=0.0, added_at=None):
-    return {
-        "key": key,
-        "name": f"Bar {key}",
-        "votes": votes,
-        "lat": lat,
-        "lng": 14.0,
-        "added_at": added_at,
-    }
+    return replace(
+        LOCATION_A,
+        key=key,
+        name=f"Bar {key}",
+        votes=votes,
+        lat=lat,
+        lng=14.0,
+        added_at=added_at,
+    )
 
 
-HERE = {"lat": 48.0, "lng": 14.0}
+HERE = replace(LOCATION_A, lat=48.0, lng=14.0)
 
 
 def keys(locations):
-    return [location["key"] for location in locations]
+    return [location.key for location in locations]
 
 
 def test_most_wanted_closest_and_longest_waiting():
@@ -272,4 +275,4 @@ def test_without_a_date_it_has_waited_longest():
 
     for seed in range(5):
         picked = vorschlag.suggest(candidates, None, random.Random(seed))
-        assert picked[0]["key"] == 2
+        assert picked[0].key == 2

@@ -12,6 +12,7 @@ from datetime import datetime
 from datetime import timedelta
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot.rows import Leistungstag
 
 #: The hour at which the evening before is over, if nothing else is configured
 EVENING_ENDS = 12
@@ -25,7 +26,7 @@ ALBUM = "album"
 class MemoryTables:
     """! Mixed into `LeistungsDB`"""
 
-    def getLeistungstagAt(self, when: datetime) -> dict | None:
+    def getLeistungstagAt(self, when: datetime) -> Leistungstag | None:
         """! The leistungstag that was going on
 
         The one of the day, except that the one of the day before is not
@@ -138,7 +139,7 @@ class MemoryTables:
                 said,
                 saved_by,
                 datetime.now(),
-                leistungstag["key"] if leistungstag else None,
+                leistungstag.key if leistungstag else None,
             ),
         )
         return cursor.lastrowid if cursor.rowcount else None

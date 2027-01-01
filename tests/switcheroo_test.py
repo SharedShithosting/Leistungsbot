@@ -83,8 +83,8 @@ def test_switching_updates_the_database(app, db):
     support.assert_no_dev_error(app)
     db.switchLeistungstagLocation.assert_called_once_with(
         107,  # key of leistungstag number 7
-        LOCATION_A["key"],  # old location
-        LOCATION_B["key"],  # new location
+        LOCATION_A.key,  # old location
+        LOCATION_B.key,  # new location
     )
     support.assert_said(app, "Ok, donn gemma am 04.08.2026 ins Bar B")
     # where it was asked: not everybody has a private chat with the bot

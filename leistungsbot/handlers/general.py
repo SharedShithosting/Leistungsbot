@@ -307,7 +307,7 @@ class GeneralHandlers:
             self.bot.send_message(
                 lc.config["leistungschat_id"],
                 msg,
-                reply_to_message_id=leistungstag["poll_id"],
+                reply_to_message_id=leistungstag.poll_id,
             )
         else:
             self.bot.send_message(lc.config["leistungschat_id"], msg)

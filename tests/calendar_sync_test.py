@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from datetime import date
 from datetime import datetime
 from unittest.mock import MagicMock
@@ -32,6 +33,7 @@ from leistungsbot.leistungs_calendar import CalendarSync
 from leistungsbot.leistungs_calendar import event_uid
 from leistungsbot.leistungs_db import Change
 from leistungsbot.leistungs_db import LeistungsDB
+from tests.fixtures import make_leistungstag
 
 PLACE_A = {
     "geometry": {"location": {"lat": 48.3, "lng": 14.28}},
@@ -139,7 +141,7 @@ def forget(calendar) -> None:
 
 def test_a_new_leistungstag_is_announced(db):
     seen = []
-    db.subscribe(lambda change, lt: seen.append((change, lt["key"])))
+    db.subscribe(lambda change, lt: seen.append((change, lt.key)))
 
     key = add_leistungstag(db)
 
@@ -155,7 +157,7 @@ def test_adding_returns_the_new_key(db):
 def test_closing_is_an_update(db):
     key = add_leistungstag(db)
     seen = []
-    db.subscribe(lambda change, lt: seen.append((change, lt["closed"])))
+    db.subscribe(lambda change, lt: seen.append((change, lt.closed)))
 
     db.closeLeistungstag(key)
 
@@ -165,7 +167,7 @@ def test_closing_is_an_update(db):
 def test_moving_it_is_an_update(db):
     key = add_leistungstag(db)
     seen = []
-    db.subscribe(lambda change, lt: seen.append((change, lt["location"])))
+    db.subscribe(lambda change, lt: seen.append((change, lt.location)))
 
     db.switchLeistungstagLocation(
         key,
@@ -179,7 +181,7 @@ def test_moving_it_is_an_update(db):
 def test_removing_it_is_announced_with_the_row_it_deleted(db):
     key = add_leistungstag(db)
     seen = []
-    db.subscribe(lambda change, lt: seen.append((change, lt["key"])))
+    db.subscribe(lambda change, lt: seen.append((change, lt.key)))
 
     db.removeLeistungstag(key)
 
@@ -201,7 +203,7 @@ def test_a_listener_that_raises_does_not_break_the_write(db):
 
     key = add_leistungstag(db)
 
-    assert db.getLeistungstag(key)["poll_id"] == 555
+    assert db.getLeistungstag(key).poll_id == 555
 
 
 def test_a_listener_that_raises_does_not_stop_the_next_one(db):
@@ -270,7 +272,7 @@ def test_a_calendar_that_is_down_does_not_break_the_write(db, sync):
 
     key = add_leistungstag(db)
 
-    assert db.getLeistungstag(key)["poll_id"] == 555
+    assert db.getLeistungstag(key).poll_id == 555
 
 
 # ──────────────────────────── the startup pass ──────────────────────────
@@ -542,13 +544,7 @@ def test_the_title_says_which_kind_it_is(db, calendar, sync, type, expected):
 
 def test_an_unknown_type_still_gets_a_title(db, calendar, sync):
     event = sync.event_for(
-        {
-            "key": 1,
-            "location": db.getLocationKey("Bar A"),
-            "date": WHEN,
-            "type": 99,
-            "closed": 0,
-        },
+        replace(make_leistungstag(location=1), type=99),
     )
 
     assert event.summary == "Leistungstag: Bar A"
@@ -651,7 +647,7 @@ def test_the_description_tells_you_how_to_get_there(db, calendar, sync):
 
 def test_a_location_that_is_gone_does_not_break_the_entry(db, calendar, sync):
     event = sync.event_for(
-        {"key": 7, "location": 4711, "date": WHEN, "type": 1, "closed": 1},
+        make_leistungstag(location=4711, closed=1),
     )
 
     assert event.summary == "Leistungstag"

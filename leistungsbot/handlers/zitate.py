@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from leistungsbot import leistungs_config as lc
+from leistungsbot.rows import Leistungstag
 
 #: How long a line can be and still be one
 MAX_LENGTH = 500
@@ -131,8 +132,8 @@ class ZitatHandlers:
                 self.send_quotes(call.message.chat.id, leistungstag)
         return True
 
-    def send_quotes(self, chat_id, leistungstag: dict) -> None:
-        quotes = self.helper.db.getQuotes(leistungstag["key"])
+    def send_quotes(self, chat_id, leistungstag: Leistungstag) -> None:
+        quotes = self.helper.db.getQuotes(leistungstag.key)
         if not quotes:
             self.bot.send_message(chat_id, "Do hot kana nix Gscheits gsogt.")
             return
