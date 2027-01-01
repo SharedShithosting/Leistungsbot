@@ -315,7 +315,9 @@ class CalendarSync:
         )
 
     def description(
-        self, leistungstag: Leistungstag, info: Location | None
+        self,
+        leistungstag: Leistungstag,
+        info: Location | None,
     ) -> str:
         """! The body of the entry: how to reach the place, and the poll
 

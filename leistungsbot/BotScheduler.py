@@ -144,7 +144,9 @@ class Scheduler:
                 )
 
     def reservation_text(
-        self, leistungstag: Leistungstag, info: Location
+        self,
+        leistungstag: Leistungstag,
+        info: Location,
     ) -> str:
         """! The nag, with everything needed for the call (#121)
 
@@ -251,7 +253,9 @@ class Scheduler:
                 self.ask_in_the_group(leistungstag, unreachable)
 
     def ask_in_the_group(
-        self, leistungstag: Leistungstag, members: list
+        self,
+        leistungstag: Leistungstag,
+        members: list,
     ) -> None:
         markup = telebot.types.InlineKeyboardMarkup()
         markup.add(
