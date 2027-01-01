@@ -24,10 +24,11 @@ from leistungsbot import leistungs_config as lc
 
 #: What the data of every button sent while testing starts with. Such a button
 #: outlives the testing mode, and the real bot must never act on it: the keys
-#: in it belong to a database that is gone.
+#: in it belong to a database that is gone. Four characters follow, which are
+#: different for every test.
 MARK = "test:"
-#: Telegram takes 64 bytes, and the mark has to fit as well
-MAX_CALLBACK_DATA = 64 - len(MARK)
+#: Telegram takes 64 bytes, and those have to fit as well
+MAX_CALLBACK_DATA = 64 - len(MARK) - 4
 
 CHATS = {
     "leistungschat_id": "Leistungschat",
@@ -44,7 +45,7 @@ def chat_name(chat_id) -> str:
     return f"Chat {chat_id}"
 
 
-def mark_buttons(markup):
+def mark_buttons(markup, mark: str):
     """! A copy of `markup` whose buttons only work in the testing mode
 
     @param markup Any keyboard. The calendar library builds json.
@@ -57,7 +58,7 @@ def mark_buttons(markup):
     for row in data.get("inline_keyboard", []):
         for button in row:
             if "callback_data" in button:
-                button["callback_data"] = MARK + button["callback_data"]
+                button["callback_data"] = mark + button["callback_data"]
     return json.dumps(data)
 
 
@@ -72,8 +73,10 @@ class TestBot(telebot.TeleBot):
     #: pytest takes it for a test otherwise
     __test__ = False
 
-    def __init__(self, real: telebot.TeleBot, tester: int) -> None:
-        """! @param tester The private chat of whoever is testing"""
+    def __init__(self, real: telebot.TeleBot, tester: int, test: str) -> None:
+        """! @param tester The private chat of whoever is testing
+        @param test What tells this test from others, four characters
+        """
         super().__init__(
             "0:testmodus",
             # it is given one, see `Sandbox.worker`
@@ -81,12 +84,21 @@ class TestBot(telebot.TeleBot):
             # the default is one object that all bots share
             state_storage=StateMemoryStorage(),
         )
-        self.real = real
+        self._real = real
+        #: Nothing gets out anymore, the test has ended
+        self.over = False
+        self.mark = MARK + test
         self.tester = tester
         #: (chat, message id) of what another chat would have got
         self.redirected: set[tuple[str, int]] = set()
         #: The ids of the polls sent while testing
         self.polls: set[str] = set()
+
+    @property
+    def real(self) -> telebot.TeleBot:
+        if self.over:
+            raise RuntimeError("this test has ended")
+        return self._real
 
     def is_tester(self, chat_id) -> bool:
         return str(chat_id) == str(self.tester)
@@ -106,7 +118,10 @@ class TestBot(telebot.TeleBot):
 
     def deliver(self, method: str, chat_id, *args, **kwargs):
         if "reply_markup" in kwargs:
-            kwargs["reply_markup"] = mark_buttons(kwargs["reply_markup"])
+            kwargs["reply_markup"] = mark_buttons(
+                kwargs["reply_markup"],
+                self.mark,
+            )
         elsewhere = not self.is_tester(chat_id)
         if elsewhere:
             text = "de nächste Nachricht gangat durt hi"
@@ -155,6 +170,10 @@ class TestBot(telebot.TeleBot):
         return self.deliver("send_animation", chat_id, animation, **kwargs)
 
     def send_document(self, chat_id, document, **kwargs):
+        # a backup outlives the test, and must not pass for a real one
+        if "visible_file_name" in kwargs:
+            kwargs["visible_file_name"] = f"TEST-{kwargs['visible_file_name']}"
+            kwargs["caption"] = "🧪 Nur a Test, ned zum Wiederherstöhn!"
         return self.deliver("send_document", chat_id, document, **kwargs)
 
     def forward_message(self, chat_id, from_chat_id, message_id, **kwargs):
@@ -182,7 +201,10 @@ class TestBot(telebot.TeleBot):
         if not self.is_here(chat_id, message_id):
             self.note(chat_id, f"a Nachricht hoassat jetzt:\n{text}")
             return True
-        kwargs["reply_markup"] = mark_buttons(kwargs.get("reply_markup"))
+        kwargs["reply_markup"] = mark_buttons(
+            kwargs.get("reply_markup"),
+            self.mark,
+        )
         return self.real.edit_message_text(
             text,
             self.tester,
@@ -202,7 +224,7 @@ class TestBot(telebot.TeleBot):
         return self.real.edit_message_reply_markup(
             self.tester,
             message_id,
-            reply_markup=mark_buttons(reply_markup),
+            reply_markup=mark_buttons(reply_markup, self.mark),
         )
 
     def delete_message(self, chat_id, message_id):

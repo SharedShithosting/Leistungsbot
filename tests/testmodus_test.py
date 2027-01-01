@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 import re
+import threading
+import time
 from datetime import date
 from datetime import timedelta
 from pathlib import Path
@@ -292,8 +294,7 @@ def test_only_in_private_and_only_for_admins(real):
 
 def test_it_ends_for_somebody_who_is_no_admin_anymore(real):
     say(real, "/testmodus")
-    folder = real.sandbox_root() / str(ME)
-    assert folder.exists()
+    (folder,) = real.sandbox_root().iterdir()
     real.plebs.add(ME)
     say(real, "/testmodus@leistungsbot")
     support.assert_said(real, "Da Testmodus is aus")
@@ -337,15 +338,181 @@ def test_it_stays_off_when_the_start_fails(real, monkeypatch):
     )
     say(real, "/testmodus")
     assert not real.sandboxes
-    assert not (real.sandbox_root() / str(ME)).exists()
+    assert not list(real.sandbox_root().iterdir())
 
 
-def test_after_a_restart_the_tester_is_told(real):
-    folder = real.sandbox_root() / str(ME)
+def test_a_restart_does_not_make_it_real(real):
+    """Telegram delivers what was written while the bot was down."""
+    say(real, "/testmodus")
+    say(real, "/purge")
+    old = buttons(real)["NORMAL"]
+    real.sandboxes.pop(ME).close()
+
+    real.resume_tests()
+    say(real, "/mitglieder")
+    support.assert_said(real, "Nu kane Mitglieder")
+    push(real, old)
+    support.assert_said(real, "Welchen Leistungstag willst löschen?")
+    assert real.bot.get_state(ME, ME) is None
+    say(real, "/testmodus")
+    assert not list(real.sandbox_root().iterdir())
+
+
+def test_a_start_that_was_cut_off_is_not_resumed(real):
+    folder = real.sandbox_root() / f"{ME}_abcd"
     folder.mkdir(parents=True)
-    real.end_interrupted_tests()
-    support.assert_said(real, "Testmodus is damit aus")
+    (folder / "new.sqlite").touch()
+    real.resume_tests()
+    assert not real.sandboxes
     assert not folder.exists()
+
+
+def test_a_broken_folder_does_not_stop_the_start(real):
+    folder = real.sandbox_root() / "a_b_c"
+    folder.mkdir(parents=True)
+    (folder / "leistungs_db.sqlite").touch()
+    real.resume_tests()
+    assert not real.sandboxes
+
+
+def threaded(app, *texts):
+    """All of them in one batch, with threads as in production"""
+    app.bot.threaded = True
+    app.bot.process_new_messages(
+        [support.make_message(text, **PRIVATE) for text in texts],
+    )
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        if not app.held and not app.bot.worker_pool.tasks.qsize():
+            break
+        time.sleep(0.01)
+    time.sleep(0.05)
+    settle(app)
+
+
+def slow(function, started=None):
+    def wrapped(*args, **kwargs):
+        if started:
+            started.set()
+        time.sleep(0.2)
+        return function(*args, **kwargs)
+
+    return wrapped
+
+
+def test_what_comes_right_after_switching_it_on_is_a_test(real, monkeypatch):
+    monkeypatch.setattr(real.db, "snapshot", slow(real.db.snapshot))
+    threaded(real, "/testmodus", "/add_location")
+    support.assert_said(real, "Schick dei location idee")
+    assert real.bot.get_state(ME, ME) is None
+    assert real.sandboxes[ME].bot.get_state(ME, ME)
+
+
+def test_what_comes_right_after_switching_it_off_is_real(real):
+    say(real, "/testmodus")
+    threaded(real, "/testmodus", "/add_location")
+    assert real.bot.get_state(ME, ME) == LeistungsState.searchLocation.name
+
+
+def test_nothing_is_done_when_it_could_not_be_switched_on(real, monkeypatch):
+    def fail(target):
+        time.sleep(0.2)
+        raise OSError("voi")
+
+    monkeypatch.setattr(real.db, "snapshot", fail)
+    threaded(real, "/testmodus", "/add_location")
+    support.assert_said(real, "hob i ignoriert")
+    support.assert_not_said(real, "Schick dei location idee")
+    threaded(real, "/add_location")
+    support.assert_said(real, "Schick dei location idee")
+
+
+def test_nothing_is_done_when_the_permission_is_unknown(real):
+    def fail(*_args):
+        time.sleep(0.2)
+        raise ConnectionError
+
+    real.bot.get_chat_member.side_effect = fail
+    threaded(real, "/testmodus", "/alive")
+    support.assert_said(real, "hob i ignoriert")
+    support.assert_not_said(real, "Ready To Serve")
+
+
+def test_the_last_word_of_a_test_comes_before_its_end(real, google):
+    started = threading.Event()
+    google.findPlace.side_effect = slow(lambda query: [], started)
+    say(real, "/testmodus")
+    say(real, "/add_location")
+    support.send_command(real, "Irgendwo", **PRIVATE)
+    assert started.wait(5)
+    say(real, "/testmodus")
+    texts = support.sent_texts(real)
+    assert "find i nix" in texts[-2]
+    assert "Da Testmodus is aus" in texts[-1]
+
+
+def test_a_test_that_hangs_says_nothing_after_its_end(
+    real,
+    google,
+    monkeypatch,
+):
+    monkeypatch.setattr("leistungsbot.Bot.PATIENCE", 0.05)
+    started, go_on = threading.Event(), threading.Event()
+
+    def hang(query):
+        started.set()
+        go_on.wait(5)
+        return []
+
+    google.findPlace.side_effect = hang
+    say(real, "/testmodus")
+    say(real, "/add_location")
+    worker = real.sandboxes[ME].worker
+    support.send_command(real, "Irgendwo", **PRIVATE)
+    assert started.wait(5)
+    say(real, "/testmodus")
+    go_on.set()
+    worker.shutdown()
+    assert "Da Testmodus is aus" in support.sent_texts(real)[-1]
+
+
+@pytest.mark.parametrize("text", ["is au.", "is aus."])
+def test_it_stays_on_when_telling_them_fails(real, text):
+    """The message may have arrived, or not. A test does no harm."""
+    if text == "is aus.":
+        say(real, "/testmodus")
+    send = real.bot.send_message.side_effect
+
+    def fail(chat_id, said, **kwargs):
+        if text in said:
+            raise ConnectionError
+        return send(chat_id, said, **kwargs)
+
+    real.bot.send_message.side_effect = fail
+    say(real, "/testmodus")
+    say(real, "/version")
+    assert real.sandboxes
+    support.assert_said(real, "LeistungsBot - ")
+
+
+def test_buttons_of_an_earlier_test_do_nothing(real):
+    say(real, "/testmodus")
+    say(real, "/purge")
+    push(real, buttons(real)["NORMAL"])
+    push(real, buttons(real)["1.Bar A"])
+    purge = buttons(real)["Weg damit"]
+    say(real, "/testmodus")
+    say(real, "/testmodus")
+    real.sandboxes[ME].bot.mark = MARK + "zzzz"
+    push(real, purge)
+    assert real.sandboxes[ME].helper.db.getLeistungstag(1)
+
+
+def test_a_backup_does_not_pass_for_a_real_one(testing):
+    say(testing, "/backup")
+    ((_args, kwargs),) = calls(testing, "send_document")
+    assert kwargs["visible_file_name"].startswith("TEST-")
+    assert "Test" in kwargs["caption"]
 
 
 def test_an_update_that_comes_too_late_is_dropped(real):
@@ -378,7 +545,10 @@ def test_every_telegram_method_in_use_is_taken_care_of():
 
 
 def test_marked_buttons_still_fit(app):
-    markup = mark_buttons(app.helper.unkown_location_button("🍺" * 40))
+    markup = mark_buttons(
+        app.helper.unkown_location_button("🍺" * 40),
+        MARK + "abcd",
+    )
     for button in support._buttons(markup):
         assert button["callback_data"].startswith(MARK)
         assert len(button["callback_data"].encode()) <= 64
@@ -386,13 +556,13 @@ def test_marked_buttons_still_fit(app):
 
 def test_other_keyboards_stay_as_they_are():
     keyboard = telebot.types.ReplyKeyboardRemove()
-    assert mark_buttons(keyboard) is keyboard
-    assert mark_buttons(None) is None
+    assert mark_buttons(keyboard, MARK) is keyboard
+    assert mark_buttons(None, MARK) is None
 
 
 @pytest.fixture
 def bot():
-    return TestBot(MagicMock(), ME)
+    return TestBot(MagicMock(), ME, "abcd")
 
 
 @pytest.mark.parametrize(

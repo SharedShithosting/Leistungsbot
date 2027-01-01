@@ -12,6 +12,7 @@ import logging
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import wait
 from datetime import datetime
 from pathlib import Path
 
@@ -213,8 +214,8 @@ class LeistungsBot(
         self.user_context: dict[int, UserContext] = {}
         self.register_handlers()
 
-    def new_sandbox(self, chat_id: int, database: Path) -> Sandbox:
-        return Sandbox(self.bot, chat_id, database)
+    def new_sandbox(self, database: Path) -> Sandbox:
+        return Sandbox(self.bot, database)
 
     def context_of(self, update) -> UserContext:
         """! The scratch space belonging to whoever sent `update`
@@ -440,6 +441,10 @@ class LeistungsBot(
         self.bot.polling()
 
 
+#: How many seconds the end of a test waits for what is going on in it
+PATIENCE = 10
+
+
 class Sandbox(LeistungsBot):
     """! The bot somebody in the testing mode talks to
 
@@ -450,10 +455,14 @@ class Sandbox(LeistungsBot):
     def __init__(
         self,
         real: telebot.TeleBot,
-        chat_id: int,
         database: Path,
     ) -> None:
-        bot = TestBot(real, chat_id)
+        """! @param database The copy. Its folder is named after the private
+        chat and the test: `42_a1b2`
+        """
+        self.folder = database.parent
+        chat_id, test = self.folder.name.split("_")
+        bot = TestBot(real, int(chat_id), test)
         self.set_up(bot, Helper(bot, LeistungsDB(database)))
         #: A thread of its own: the real bot has two for everybody, and a
         #: test must not keep them busy. Only one, which keeps the order.
@@ -476,9 +485,17 @@ class Sandbox(LeistungsBot):
         except Exception as error:
             self.helper.report_error(message, error)
 
+    def silence(self) -> None:
+        """! Finishes what was begun, and says nothing more after that
+
+        Not for as long as it takes: this is on one of the real bot's two
+        threads, and google may never answer.
+        """
+        wait([self.worker.submit(lambda: None)], timeout=PATIENCE)
+        self.bot.over = True
+
     def close(self) -> None:
-        """! Waits for what is being worked on, and drops the rest"""
-        self.worker.shutdown(cancel_futures=True)
+        self.worker.shutdown(wait=False, cancel_futures=True)
 
 
 def main():
@@ -535,7 +552,7 @@ def main():
     lb = LeistungsBot()
     lb.publish_commands()
     lb.sweep_scratch_files()
-    lb.end_interrupted_tests()
+    lb.resume_tests()
     lb.sync_calendar()
     lb.start_watchdog()
     lb.infinite_poll()

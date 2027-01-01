@@ -129,8 +129,9 @@ closed like a real one. Messages that are really in the other chats are left
 alone, the bot only says what would happen to them.
 
 Everybody else, the groups and the scheduler go on as usual meanwhile. What
-was tried out is gone when the mode ends, and its buttons stop working. It
-also ends when the bot restarts, which whoever was testing is told.
+was tried out is gone when the mode ends, and its buttons stop working. The
+mode stays on when the bot restarts. Only the polls sent before that can no
+longer be voted on or closed.
 
 It cannot show what depends on telegram or on other people: whether the bot
 has the rights it needs in a group, invite links, and votes by several people.
