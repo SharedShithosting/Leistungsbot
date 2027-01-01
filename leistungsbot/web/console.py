@@ -255,7 +255,7 @@ def chat_admins() -> dict[int, str] | None:
     """! The ones telegram knows, `None` if it does not say"""
     try:
         found = bot().bot.get_chat_administrators(
-            lc.config["leistungschat_id"]
+            lc.config["leistungschat_id"],
         )
     except Exception:
         logging.warning("could not list the admins", exc_info=True)
