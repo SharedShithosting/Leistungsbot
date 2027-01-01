@@ -178,7 +178,7 @@ def test_the_quotes_of_one_leistungstag(chat):
 
     command(chat, "/zitate 1")
 
-    support.assert_said(chat, "Leistungstag 1, Bar A")
+    support.assert_said(chat, "Leistungstag 1: Bar A")
     support.assert_said(chat, "„I trink nur ans“ (Alma)")
     support.assert_said(chat, "„Nu ans“ (Alma)")
 
@@ -235,6 +235,42 @@ def test_pressing_twice_is_fine(chat):
     forget(chat, ALMA)
     support.press(chat, {"🍻unquote": 1}, user_id=ALMA)
     support.assert_no_dev_error(chat)
+
+
+def test_the_history_has_those_without_a_number(chat):
+    key = chat.db.addLeistungsTag(date(2026, 9, 1), "Bar A", 3, 4, 3)
+    command(
+        chat,
+        reply_to_message=said("Zusatz!", when=datetime(2026, 9, 1, 22)),
+    )
+    chat.outbox.clear()
+    private = {"chat_id": support.ADMIN_USER_ID, "chat_type": "private"}
+    support.press(chat, {"🍻history": key}, **private)
+    (data,) = support.callback_payloads(support.last_markup(chat))
+    support.press(chat, data, **private)
+    support.assert_said(chat, "„Zusatz!“ (Alma)")
+    support.assert_no_dev_error(chat)
+
+    chat.outbox.clear()
+    chat.strangers.add(STRANGER)
+    support.press(
+        chat,
+        data,
+        user_id=STRANGER,
+        chat_id=STRANGER,
+        chat_type="private",
+    )
+    support.assert_not_said(chat, "Zusatz!")
+
+
+def test_in_a_topic_zitat_is_still_a_random_one(chat):
+    command(chat, reply_to_message=said())
+    chat.outbox.clear()
+    topic = said()
+    del topic["text"]
+    topic["forum_topic_created"] = {"name": "Bier", "icon_color": 1}
+    command(chat, reply_to_message=topic)
+    support.assert_said(chat, "„I trink nur ans“")
 
 
 def test_a_purged_leistungstag_leaves_its_quotes(chat):

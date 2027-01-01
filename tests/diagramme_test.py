@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import io
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
 
 from leistungsbot import diagramme
+from leistungsbot.google_place import Places
 from leistungsbot.leistungs_statistik import RatedLocation
 from leistungsbot.leistungs_statistik import visits
 from tests import support
@@ -75,6 +77,21 @@ def test_without_google_it_is_drawn(filled):
     filled.google.staticMap.side_effect = RuntimeError("not enabled")
     found = visits(filled.db, None, date(2026, 9, 1))
     assert size(diagramme.pub_map(found, filled.google))[0] > 800
+
+
+def test_googles_no_is_not_a_map(filled, monkeypatch):
+    """The client hands back whatever was in the answer, a 403 included"""
+    places = Places()
+    monkeypatch.setattr(
+        places.gmaps.session,
+        "get",
+        lambda *_, **__: SimpleNamespace(
+            status_code=403,
+            iter_content=lambda *_: iter([b"not authorized"]),
+        ),
+    )
+    with pytest.raises(RuntimeError, match="not authorized"):
+        places.staticMap([(48.3, 14.28)])
 
 
 def test_statistik_comes_with_pictures(filled):

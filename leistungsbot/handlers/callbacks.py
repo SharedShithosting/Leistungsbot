@@ -73,6 +73,7 @@ METHODS = {
     "apply": "press_apply",
     "foto": "press_foto",
     "album": "press_album",
+    "quotes": "press_quotes",
     "unquote": "press_unquote",
     "paid": "press_paid",
     "unpaid": "press_unpaid",

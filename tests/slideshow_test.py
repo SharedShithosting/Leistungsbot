@@ -9,9 +9,12 @@
 from __future__ import annotations
 
 import io
+import json
 import subprocess
+import threading
 from datetime import date
 from datetime import datetime
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
@@ -184,6 +187,10 @@ def test_marp_gets_it_on_stdin(marp):
     assert "--pdf" in command
     assert "--allow-local-files" not in command
     assert kwargs["input"] == b"# x"
+    assert json.loads(slideshow.MARP_CONFIG)["options"]["emoji"] == {
+        "unicode": False,
+        "shortcode": False,
+    }
     assert kwargs["timeout"] and kwargs["check"]
 
 
@@ -238,8 +245,14 @@ def test_the_day(year, marp, monkeypatch, day, configured, sent):
     monkeypatch.setitem(lc.config, "slideshow_day", configured)
     clock = SimpleNamespace(now=lambda: day)
     monkeypatch.setattr(BotScheduler, "datetime", clock)
-    BotScheduler.Scheduler.send_slideshow(
-        SimpleNamespace(bot=year.bot, db=year.db, helper=year.helper),
+    scheduler = SimpleNamespace(bot=year.bot, db=year.db, helper=year.helper)
+    scheduler.make_slideshow = partial(
+        BotScheduler.Scheduler.make_slideshow,
+        scheduler,
     )
+    before = set(threading.enumerate())
+    BotScheduler.Scheduler.send_slideshow(scheduler)
+    for thread in set(threading.enumerate()) - before:
+        thread.join()
     documents = support.sent_documents(year)
     assert [d[0] for d in documents] == [support.LEISTUNGSCHAT_ID] * sent

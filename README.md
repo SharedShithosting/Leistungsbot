@@ -132,7 +132,8 @@ send [@BotFather](https://telegram.me/BotFather) `/setinline`.
 admins record with `/bezahlt` who has paid: as a reply to somebody, or from a
 list, in private or in the admin group. `/bezahlt Alma 10` is for a part of
 it, `/bezahlt 2025` for another year. `/kassa` shows who has paid, and
-everybody sees their own fee with `/meinbeitrag`. With `fee_reminder: true`
+everybody sees their own fee with `/meinbeitrag` in private. The name
+is the one telegram shows, the bot does not know usernames. With `fee_reminder: true`
 the bot writes to those who owe something on the first of every month but
 january, as far as they have ever written to it.
 
@@ -219,6 +220,11 @@ nesting - `LEISTUNGSBOT_BOT_TOKEN`, `LEISTUNGSBOT_SQLITE__PATH`.
 `LEISTUNGSBOT_CONFIG_FILE` says which file to read; without it the config is
 looked for in the platform's usual place. A handful of the keys have command
 line flags as well, `python -m leistungsbot --help` lists them.
+
+
+Times are those of the machine, which in a container is UTC unless the
+environment variable `TZ` says otherwise. `docker-compose.yml` sets it to
+`Europe/Vienna`.
 
 
 ### When it hangs

@@ -2,6 +2,9 @@ services:
   leistungsbot:
     build: .
     restart: always
+    environment:
+      # the times of the reminders, and when an evening is over
+      - TZ=Europe/Vienna
     volumes:
       - ./BotConfig.yml:/config/BotConfig.yml:ro
       - leistungsdata:/data

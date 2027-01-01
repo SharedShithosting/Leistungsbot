@@ -76,7 +76,7 @@ class Places:
         Needs the Maps Static API, which is switched on separately.
         """
         markers = "|".join(f"{lat:.5f},{lng:.5f}" for lat, lng in points)
-        return b"".join(
+        image = b"".join(
             self.gmaps.static_map(
                 size=(640, 480),
                 scale=2,
@@ -85,6 +85,10 @@ class Places:
                 markers=f"size:mid|color:0x257de0|{markers}",
             ),
         )
+        # the client does not look at the status, a refusal is just its text
+        if not image.startswith(b"\x89PNG"):
+            raise RuntimeError(f"no map from google: {image[:200]!r}")
+        return image
 
     def getPlaceInfo(self, place_id):
         return self.gmaps.place(

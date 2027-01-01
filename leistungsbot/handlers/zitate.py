@@ -23,8 +23,9 @@ class ZitatHandlers:
         try:
             if self.not_for_here(message, message.from_user):
                 return
-            if message.reply_to_message:
-                self.save_quote(message, message.reply_to_message)
+            original = self.answered(message)
+            if original:
+                self.save_quote(message, original)
                 return
             quote = self.helper.db.getRandomQuote()
             if quote is None:
@@ -118,18 +119,28 @@ class ZitatHandlers:
             if leistungstag is None:
                 self.bot.reply_to(message, "Den Leistungstag gibts ned.")
                 return
-            quotes = self.helper.db.getQuotes(leistungstag["key"])
-            if not quotes:
-                self.bot.reply_to(message, "Do hot kana nix Gscheits gsogt.")
-                return
-            name = self.helper.db.getLocationName(leistungstag["location"])
-            self.helper.send_lines(
-                message.chat.id,
-                [f"Leistungstag {number}, {name}", ""]
-                + [f"„{q['text']}“ ({q['name']})" for q in quotes],
-            )
+            self.send_quotes(message.chat.id, leistungstag)
         except Exception as error:
             self.helper.report_error(message, error)
+
+    def press_quotes(self, call, key) -> bool:
+        """! The button in the history, which also has those without number"""
+        if not self.not_for_here(call.message, call.from_user):
+            leistungstag = self.helper.db.getLeistungstag(key)
+            if leistungstag:
+                self.send_quotes(call.message.chat.id, leistungstag)
+        return True
+
+    def send_quotes(self, chat_id, leistungstag: dict) -> None:
+        quotes = self.helper.db.getQuotes(leistungstag["key"])
+        if not quotes:
+            self.bot.send_message(chat_id, "Do hot kana nix Gscheits gsogt.")
+            return
+        self.helper.send_lines(
+            chat_id,
+            [self.helper.title_of(leistungstag), ""]
+            + [f"„{quote['text']}“ ({quote['name']})" for quote in quotes],
+        )
 
     def number_of(self, message, command: str) -> int | None:
         """! The leistungstag behind a command, or `None` and an answer"""

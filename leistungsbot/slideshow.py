@@ -51,7 +51,7 @@ ALBUM_PHOTOS = 2
 PHOTO_SIZE = (1280, 1280)
 
 #: Otherwise every emoji is a picture that marp loads from a cdn
-MARP_CONFIG = '{"options": {"emoji": {"unicode": false}}}'
+MARP_CONFIG = '{"options": {"emoji": {"unicode": false, "shortcode": false}}}'
 #: Seconds marp gets, browser included
 TIMEOUT = 180
 

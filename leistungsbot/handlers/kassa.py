@@ -44,11 +44,14 @@ class KassaHandlers:
         "Konfiguration."
     )
 
-    def everybody_reads_along(self, message) -> bool:
-        """! Who owes what is not for every chat"""
-        if message.chat.type == "private" or str(message.chat.id) == str(
+    def is_confidential(self, chat) -> bool:
+        return chat.type == "private" or str(chat.id) == str(
             lc.config["leistungsadmin_id"],
-        ):
+        )
+
+    def everybody_reads_along(self, message) -> bool:
+        """! Who owes what is not for every chat, and says so"""
+        if self.is_confidential(message.chat):
             return False
         self.bot.reply_to(
             message,
@@ -60,7 +63,11 @@ class KassaHandlers:
     # ─────────────────────────────── recording ──────────────────────────────
 
     def bezahlt(self, message):
-        """! /bezahlt [year] [name] [amount], in any order"""
+        """! /bezahlt [year] [name] [amount], in any order
+
+        As a reply it is about the author of that message, unless there is a
+        name.
+        """
         try:
             if self.no_kassa(message):
                 return
@@ -71,11 +78,12 @@ class KassaHandlers:
                     year = int(argument)
                 elif cents:
                     amount = cents
-                else:
+                elif argument != "€":
                     name.append(argument)
 
-            if message.reply_to_message:
-                author = message.reply_to_message.from_user
+            original = self.answered(message)
+            if original and not name:
+                author = original.from_user
                 member = self.helper.db.getUserKey(author.id)
                 if member is None:
                     self.bot.reply_to(
@@ -172,15 +180,22 @@ class KassaHandlers:
             return
         fee = beitrag.fee()
         amount = amount or fee - db.getPaid(year).get(key, 0)
+        # only a button press has one, and it is the message of the button
+        pressed = getattr(update, "message", None)
+        button = f"{chat.id}:{pressed.message_id}" if pressed else None
         payment = (
-            db.addPayment(key, year, amount, update.from_user.id, fee)
+            db.addPayment(key, year, amount, update.from_user.id, fee, button)
             if amount > 0
             else None
         )
         if payment is None:
             self.bot.send_message(
                 chat.id,
-                f"{name} hot fia {year} scho zoiht.",
+                (
+                    f"{name} hot fia {year} scho zoiht."
+                    if db.getPaid(year).get(key, 0) >= fee
+                    else "De Zahlung hob i scho aufgschriebn."
+                ),
             )
             return
         self.helper.log_action(
@@ -192,7 +207,9 @@ class KassaHandlers:
         )
         text = f"{name} hot {beitrag.euros(amount)} fia {year} zoiht, danke!"
         missing = fee - db.getPaid(year)[key]
-        if missing > 0:
+        if not self.is_confidential(chat):
+            text = f"{name} hot zoiht, danke!"
+        elif missing > 0:
             text += f" {beitrag.euros(missing)} fehln nu."
         self.bot.send_message(
             chat.id,
@@ -225,7 +242,11 @@ class KassaHandlers:
         )
         self.bot.send_message(
             call.message.chat.id,
-            f"De {amount} von {name} san zruckgnumma.",
+            (
+                f"De {amount} von {name} san zruckgnumma."
+                if self.is_confidential(call.message.chat)
+                else f"De Zahlung von {name} is zruckgnumma."
+            ),
         )
         return False
 
@@ -265,6 +286,8 @@ class KassaHandlers:
 
     def meinbeitrag(self, message):
         try:
+            if self.everybody_reads_along(message):
+                return
             db = self.helper.db
             key = db.getUserKey(message.from_user.id)
             year = date.today().year

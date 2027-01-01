@@ -87,19 +87,24 @@ class FotoHandlers:
         if not latest:
             self.bot.reply_to(message, "Do woa nu kan Leistungstag.")
             return
-        key = latest[0]["key"]
-        there = {photo["kind"] for photo in db.getPhotos(key)}
-        buttons = [
-            (
-                f"{name} austauschn" if kind in there else name,
-                {"🍻foto": [key, kind]},
-            )
-            for kind, name in OFFICIAL.items()
-        ]
+        # there may have been two on the same day
+        candidates = db.getLeistungstageByDate(latest[0]["date"])
+        buttons = []
+        for leistungstag in candidates:
+            key = leistungstag["key"]
+            there = {photo["kind"] for photo in db.getPhotos(key)}
+            for kind, name in OFFICIAL.items():
+                label = f"{name} austauschn" if kind in there else name
+                if len(candidates) > 1:
+                    label += (
+                        f", {db.getLocationName(leistungstag['location'])}"
+                    )
+                buttons.append((label, {"🍻foto": [key, kind]}))
+        titles = " oda ".join(map(self.helper.title_of, candidates))
         # a reply, because that is where the button finds the photo again
         self.bot.reply_to(
             message,
-            f"Wos is des? Es kummt zum {self.helper.title_of(latest[0])}.",
+            f"Wos is des? Es kummt zum {titles}.",
             reply_markup=self.helper.buttons(
                 [*buttons, ("Kans von beide", {"🍻foto": None})],
             ),
@@ -257,10 +262,26 @@ class FotoHandlers:
                 ],
             )
 
+    def same_photo(self, message) -> dict | None:
+        """! A photo of the album that was posted more than once"""
+        image = image_of(message)
+        leistungstag = self.helper.db.getLeistungstagAt(
+            datetime.fromtimestamp(message.date),
+        )
+        if image is None or leistungstag is None:
+            return None
+        for photo in self.helper.db.getPhotos(leistungstag["key"]):
+            if (photo["kind"], photo["file_unique_id"]) == (
+                ALBUM,
+                image[0].file_unique_id,
+            ):
+                return photo
+        return None
+
     def forget_photo(self, message):
         """! /vergiss, as a reply to a photo in the leistungschat"""
         try:
-            original = message.reply_to_message
+            original = self.answered(message)
             if (
                 str(message.chat.id) != str(lc.config["leistungschat_id"])
                 or original is None
@@ -272,7 +293,9 @@ class FotoHandlers:
                 )
                 return
             db = self.helper.db
-            photo = db.getAlbumPhoto(original.message_id)
+            photo = db.getAlbumPhoto(
+                original.message_id,
+            ) or self.same_photo(original)
             if photo is None:
                 answer = "Des is ned im Album."
             elif photo[

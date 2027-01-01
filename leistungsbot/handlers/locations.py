@@ -125,6 +125,17 @@ class LocationHandlers:
         )
         return True
 
+    def answered(self, message):
+        """! The message somebody replied to, if they meant to
+
+        In a forum everything is a reply to the message that opened the
+        topic.
+        """
+        original = message.reply_to_message
+        if original is None or original.forum_topic_created:
+            return None
+        return original
+
     def not_for_here(self, message, user) -> bool:
         """! Whether something of the group would leave it, and says so
 

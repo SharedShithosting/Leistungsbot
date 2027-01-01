@@ -12,6 +12,7 @@ from datetime import date
 from datetime import datetime
 from types import SimpleNamespace
 
+import confuse
 import pytest
 
 from leistungsbot import beitrag
@@ -44,10 +45,15 @@ def buttons(app):
     return support.callback_payloads(support.last_markup(app))
 
 
-def press(app, data, user_id=support.ADMIN_USER_ID):
+def press(app, data, user_id=support.ADMIN_USER_ID, message_id=1):
     app.outbox.clear()
     support.press(
-        app, data, user_id=user_id, chat_id=user_id, chat_type="private"
+        app,
+        data,
+        user_id=user_id,
+        chat_id=user_id,
+        chat_type="private",
+        message_id=message_id,
     )
     support.assert_no_dev_error(app)
 
@@ -77,6 +83,16 @@ def test_amounts_are_cents(text, cents):
 )
 def test_what_is_no_amount(text):
     assert beitrag.to_cents(text) is None
+
+
+@pytest.mark.parametrize("fee", [20.5, "20,50", "20.5"])
+def test_the_fee_survives_the_configuration(fee):
+    found = confuse.Configuration("test", read=False)
+    found.set({"membership_fee": fee})
+    template = {"membership_fee": lc.template["membership_fee"]}
+    assert beitrag.to_cents(found.get(template).membership_fee) == 2050
+    found.set({"membership_fee": 20})
+    assert beitrag.to_cents(found.get(template).membership_fee) == 2000
 
 
 def test_amounts_are_readable():
@@ -123,8 +139,23 @@ def test_a_part_now_and_the_rest_later(kassa):
     support.assert_said(kassa, "14,50 € fehln nu")
 
     command(kassa, "/bezahlt alma")
-    press(kassa, buttons(kassa)[0])
+    press(kassa, buttons(kassa)[0], message_id=2)
     assert kassa.db.getPaid(YEAR) == {kassa.alma: 2000}
+
+
+def test_a_double_tap_on_a_part(kassa):
+    command(kassa, "/bezahlt Alma 10")
+    data = buttons(kassa)[0]
+    press(kassa, data)
+    press(kassa, data)
+    support.assert_said(kassa, "hob i scho")
+    assert kassa.db.getPaid(YEAR) == {kassa.alma: 1000}
+
+
+def test_the_euro_sign_may_stand_alone(kassa):
+    command(kassa, "/bezahlt Alma 10 €")
+    press(kassa, buttons(kassa)[0])
+    assert kassa.db.getPaid(YEAR) == {kassa.alma: 1000}
 
 
 def test_a_late_payment_for_another_year(kassa):
@@ -142,8 +173,55 @@ def test_a_reply_picks_the_person(kassa):
         chat_type="supergroup",
         reply_to_message=support.message_payload("do", user_id=ALMA),
     )
-    support.assert_said(kassa, "Alma hot 20,00 €")
+    support.assert_said(kassa, "Alma")
     assert kassa.db.getPaid(YEAR) == {kassa.alma: 2000}
+
+
+def test_the_group_reads_no_amounts(kassa):
+    group = {
+        "chat_id": support.LEISTUNGSCHAT_ID,
+        "chat_type": "supergroup",
+    }
+    command(
+        kassa,
+        "/bezahlt 5",
+        reply_to_message=support.message_payload("do", user_id=ALMA),
+        **group,
+    )
+    support.assert_not_said(kassa, "€")
+    kassa.outbox.append(("x", (), {}))
+    support.press(
+        kassa,
+        {"🍻unpaid": 1},
+        chat_id=support.LEISTUNGSCHAT_ID,
+        chat_type="supergroup",
+    )
+    support.assert_not_said(kassa, "€")
+    assert kassa.db.getPaid(YEAR) == {}
+    command(kassa, "/meinbeitrag", user_id=ALMA, **group)
+    support.assert_said(kassa, "privat")
+    support.assert_not_said(kassa, "€")
+
+
+def test_a_name_counts_more_than_a_reply(kassa):
+    command(
+        kassa,
+        "/bezahlt Alma 10",
+        reply_to_message=support.message_payload("do", user_id=BERTL),
+    )
+    assert kassa.db.getPaid(YEAR) == {}
+    press(kassa, buttons(kassa)[0])
+    assert kassa.db.getPaid(YEAR) == {kassa.alma: 1000}
+
+
+def test_a_topic_is_nobody_to_pay_for(kassa):
+    """In a forum, every message answers the one that opened the topic"""
+    topic = support.message_payload("", user_id=ALMA)
+    del topic["text"]
+    topic["forum_topic_created"] = {"name": "Kassa", "icon_color": 1}
+    command(kassa, "/bezahlt", reply_to_message=topic)
+    assert kassa.db.getPaid(YEAR) == {}
+    assert len(buttons(kassa)) == 2
 
 
 def test_a_reply_to_somebody_who_is_no_member(kassa):

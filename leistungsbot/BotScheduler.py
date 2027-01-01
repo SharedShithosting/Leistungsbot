@@ -295,7 +295,18 @@ class Scheduler:
             return
         year = slideshow.default_year(today.date())
         if leistungs_statistik.visits(self.db, year, today.date()):
-            self.helper.send_slideshow(lc.config["leistungschat_id"], year)
+            # minutes of downloading and rendering, and the watchdog waits for
+            # this thread
+            threading.Thread(
+                target=self.make_slideshow,
+                args=(year,),
+                name="slideshow",
+                daemon=True,
+            ).start()
+
+    @job
+    def make_slideshow(self, year: int) -> None:
+        self.helper.send_slideshow(lc.config["leistungschat_id"], year)
 
     @job
     def remind_of_fees(self) -> None:

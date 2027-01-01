@@ -140,12 +140,31 @@ def test_a_stranger_does_not_rate(evening):
     assert evening.db.getLocationRating(evening.location) == (0, 0)
 
 
-@pytest.mark.parametrize(
-    "value", [[1, 7, 3], [1, 0, 6], [1, 0, 0], [1, -1, 3], [1, 0]]
-)
+@pytest.mark.parametrize("value", [[1, 7, 3], [1, 0, 6], [1, -1, 3], [1, 0]])
 def test_a_button_that_does_not_exist(evening, value):
     press(evening, {"🍻stars": value})
     evening.bot.edit_message_text.assert_not_called()
+
+
+def test_what_was_forgotten_is_asked_again(evening):
+    """The moons are not written down before the end"""
+    stars(evening, 0, 5)
+    evening.user_context.clear()
+    done(evening)
+    assert "🍺 Bier: –" in evening.bot.edit_message_text.call_args.args[0]
+
+
+def test_what_is_still_to_come_has_no_rating(evening):
+    evening.key = evening.db.addLeistungsTag(
+        date(2126, 1, 1),
+        "Bar A",
+        1,
+        2,
+        1,
+    )
+    stars(evening, 0, 5)
+    done(evening)
+    assert overall(evening) is None
 
 
 def test_a_purged_leistungstag_is_not_rated(evening):

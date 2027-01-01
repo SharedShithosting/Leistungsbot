@@ -122,36 +122,42 @@ class BewertungHandlers:
         ):
             return True
         key, index, count = val
-        given = self.context_of(call).ratings.setdefault(key, {})
-        before = dict(given)
-        # the same number again takes it back
-        if count == 0 or given.get(names[index]) == count:
-            given.pop(names[index], None)
-        else:
-            given[names[index]] = count
-        if given != before:
-            text, markup = self.rating_form(key, given)
-            with self.helper.unchanged_is_fine():
-                self.bot.edit_message_text(
-                    text,
-                    call.message.chat.id,
-                    call.message.message_id,
-                    reply_markup=markup,
-                )
+        context = self.context_of(call)
+        with context.rating:
+            given = context.ratings.setdefault(key, {})
+            # the same number again takes it back
+            if count == 0 or given.get(names[index]) == count:
+                given.pop(names[index], None)
+            else:
+                given[names[index]] = count
+            self.show_rating(call, key, given)
         return True
+
+    def show_rating(self, call, key: int, given: dict[str, int]) -> None:
+        text, markup = self.rating_form(key, given)
+        with self.helper.unchanged_is_fine():
+            self.bot.edit_message_text(
+                text,
+                call.message.chat.id,
+                call.message.message_id,
+                reply_markup=markup,
+            )
 
     def press_rated(self, call, key) -> bool:
         db = self.helper.db
         chat_id = call.message.chat.id
         if self.is_a_stranger(call.from_user, chat_id):
             return False
-        given = self.context_of(call).ratings.get(key)
-        if not given:
-            self.bot.send_message(chat_id, "Ans braucht i scho.")
-            return True
-        self.context_of(call).ratings.pop(key, None)
+        context = self.context_of(call)
+        with context.rating:
+            given = context.ratings.pop(key, None)
+            if not given:
+                # after a restart the message may still show some
+                self.show_rating(call, key, {})
+                self.bot.send_message(chat_id, "Ans braucht i scho.")
+                return True
         leistungstag = db.getLeistungstag(key)
-        if leistungstag is None:
+        if leistungstag is None or leistungstag["date"] > date.today():
             self.bot.send_message(chat_id, "Den Leistungstag gibts nimma.")
             return False
         db.rememberMember(call.from_user.id, call.from_user.full_name)

@@ -376,6 +376,28 @@ def test_an_admin_takes_out_any(chat):
     assert kinds(chat) == []
 
 
+def test_the_second_of_two_equal_photos(chat):
+    post(chat, "p1", message_id=5)
+    post(chat, "p1", message_id=6)
+    forget(chat, message_id=6)
+    assert kinds(chat) == []
+
+
+def test_two_on_the_same_day(chat):
+    chat.db.addLocation("place-b", "Bar B")
+    other = chat.db.addLeistungsTag(date(2026, 8, 4), "Bar B", 3, 4, 2)
+    payload, buttons = offer(chat)
+    assert len(buttons) == 5
+    wanted = {"🍻foto": [other, "gruppe"]}
+    assert wanted in buttons
+    assert "Gruppenfoto, Bar B" in support.button_labels(
+        support.last_markup(chat),
+    )
+    press(chat, wanted, payload)
+    assert kinds(chat) == []
+    assert len(chat.db.getPhotos(other)) == 1
+
+
 def test_vergiss_needs_a_reply(chat):
     support.send_command(chat, "/vergiss", chat_id=support.LEISTUNGSCHAT_ID)
     support.assert_said(chat, "Antwort")

@@ -892,23 +892,22 @@ class Helper:
                 f"\n{name}: {criteria[name][0]:.2f}",
             )
 
+        buttons = []
         photos = len(self.db.getPhotos(leistungstag_key))
+        if photos:
+            buttons.append(
+                (f"📷 Fotos ({photos})", {"🍻album": [leistungstag_key, 0]}),
+            )
+        quotes = len(self.db.getQuotes(leistungstag_key))
+        if quotes:
+            buttons.append(
+                (f"💬 Zitate ({quotes})", {"🍻quotes": leistungstag_key}),
+            )
         self.bot.send_message(
             chat_id,
             message,
             parse_mode="MarkdownV2",
-            reply_markup=(
-                self.buttons(
-                    [
-                        (
-                            f"📷 Fotos ({photos})",
-                            {"🍻album": [leistungstag_key, 0]},
-                        ),
-                    ],
-                )
-                if photos
-                else None
-            ),
+            reply_markup=self.buttons(buttons) if buttons else None,
         )
 
     def send_location_info2(self, chat_id, location_key: int):

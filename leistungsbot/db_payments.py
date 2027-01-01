@@ -24,18 +24,21 @@ class PaymentTables:
         amount: int,
         recorded_by: int,
         fee: int,
+        button: str | None = None,
     ) -> int | None:
         """! Writes down that somebody paid
 
         @param recorded_by The telegram user who took the money
-        @returns The key, or `None` if they have paid `fee` already
+        @param button The message whose button was pressed
+        @returns The key, or `None` if they have paid `fee` already, or that
+                 button has been pressed before
         """
         cursor = self.cursor()
         # one statement, because the button may be pressed twice at once
         cursor.execute(
-            'INSERT INTO "payments" '
-            '("member", "period", "amount", "paid_at", "recorded_by") '
-            "SELECT ?, ?, ?, ?, ? WHERE "
+            'INSERT OR IGNORE INTO "payments" ("member", "period", '
+            '"amount", "paid_at", "recorded_by", "button") '
+            "SELECT ?, ?, ?, ?, ?, ? WHERE "
             '(SELECT COALESCE(SUM("amount"), 0) FROM "payments" '
             'WHERE "member" = ? AND "period" = ?) < ?;',
             (
@@ -44,6 +47,7 @@ class PaymentTables:
                 amount,
                 datetime.now(),
                 recorded_by,
+                button,
                 member,
                 period,
                 fee,

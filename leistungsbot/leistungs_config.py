@@ -29,7 +29,7 @@ template = {
     # how many seats to reserve on top of the yes votes
     "reservation_margin": confuse.Optional(int, default=0),
     # euros per year, without it there are no membership fees
-    "membership_fee": confuse.Optional([str, int, float], default=None),
+    "membership_fee": confuse.Optional([str, float], default=None),
     # whether members who owe it hear about it in private once a month
     "fee_reminder": confuse.Optional(bool, default=False),
     # without it, leistungsbot.kriterien.DEFAULT
