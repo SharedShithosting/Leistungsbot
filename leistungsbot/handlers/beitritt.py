@@ -106,8 +106,13 @@ class BeitrittHandlers:
         elif datetime.now() - last["decided"] > PAUSE:
             return True
         elif last["status"] is Status.APPROVED:
-            self.send_invitation(last)
-            return False
+            if not last["ban_lifted"] or not self.helper.is_banned(user_id):
+                self.send_invitation(last)
+                return False
+            answer = (
+                "Du bist seit deiner Aufnahme wieder gsperrt wordn. "
+                "Mit /kontakt kannst de Admins schreibn."
+            )
         else:
             again = (last["decided"] + PAUSE).strftime(self.helper.dateformat)
             answer = (
@@ -153,9 +158,9 @@ class BeitrittHandlers:
     def send_invitation(self, application: dict) -> None:
         """! Sends an approved applicant their way into the leistungschat
 
-        Also lifts a ban, each time: without that the link leads nowhere.
+        With a ban from earlier the link would lead nowhere.
         """
-        self.lift_ban(application["user_id"])
+        self.lift_ban(application)
         link = self.bot.create_chat_invite_link(
             lc.config["leistungschat_id"],
             name=f"Antrag {application['key']}",
@@ -277,7 +282,7 @@ class BeitrittHandlers:
         admins = self.bot.get_chat_administrators(
             lc.config["leistungschat_id"],
         )
-        return {
+        voters = {
             a.user.id
             for a in admins
             if not a.user.is_bot
@@ -286,6 +291,11 @@ class BeitrittHandlers:
                 a.user.id,
             )
         }
+        if not voters:
+            raise RuntimeError(
+                "no admin of the leistungschat is in the admin group",
+            )
+        return voters
 
     def votes_that_count(self, key: int, admins: set[int]) -> list[dict]:
         """! Without those of people who are no longer an admin"""
@@ -388,8 +398,6 @@ class BeitrittHandlers:
         More than half of all admins, not of those who voted. It is turned
         down as soon as the others can no longer bring that together.
         """
-        if not admins:
-            return None
         votes = self.votes_that_count(key, admins)
         in_favour = sum(vote["approve"] for vote in votes)
         against = len(votes) - in_favour
@@ -408,7 +416,16 @@ class BeitrittHandlers:
             approved=approved,
         )
         try:
-            if approved:
+            if approved and self.helper.in_the_leistungschat(
+                application["user_id"],
+            ):
+                # an admin did not wait for the vote
+                self.helper.db.applicantJoined(application)
+                self.bot.send_message(
+                    application["user_id"],
+                    "Gratuliere, de Admins hom di aufgnommen! 🍻",
+                )
+            elif approved:
                 self.send_invitation(application)
             else:
                 self.bot.send_message(
@@ -432,14 +449,21 @@ class BeitrittHandlers:
             )
             self.tell_the_devs(error)
 
-    def lift_ban(self, user_id: int) -> None:
-        """! Somebody who was removed once could not use the link"""
-        if self.helper.is_banned(user_id):
+    def lift_ban(self, application: dict) -> None:
+        """! Somebody who was removed once could not use the link
+
+        Until it has worked once. Who is banned after that stays banned:
+        the vote was before it.
+        """
+        if application["ban_lifted"]:
+            return
+        if self.helper.is_banned(application["user_id"]):
             self.bot.unban_chat_member(
                 lc.config["leistungschat_id"],
-                user_id,
+                application["user_id"],
                 only_if_banned=True,
             )
+        self.helper.db.banLifted(application["key"])
 
     def tell_the_admins(self, text: str) -> None:
         """! @param text As HTML. Never raises, this is for reporting."""

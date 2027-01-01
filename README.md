@@ -112,7 +112,8 @@ else. They are listed in `/mitglieder` once they are in. Whoever was turned
 down can apply again after 30 days, and an approval nobody used ends after the
 same time. For this the bot has to be an admin of the leistungschat with the
 right to invite users, and with the right to ban users to let somebody back in
-who was removed.
+who was removed. It should be an admin of the admin group too, telegram may not
+tell it who is in there otherwise.
 
 What the admins do is written down, `/adminlog` shows the latest entries.
 

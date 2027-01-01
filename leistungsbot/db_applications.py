@@ -136,6 +136,12 @@ class ApplicationTables:
         )
         return cursor.rowcount == 1
 
+    def banLifted(self, key: int) -> None:
+        self.cursor().execute(
+            'UPDATE "applications" SET "ban_lifted" = 1 WHERE "key" = ?;',
+            (key,),
+        )
+
     def applicantJoined(self, application: dict) -> None:
         """! Turns an approved applicant into a member
 

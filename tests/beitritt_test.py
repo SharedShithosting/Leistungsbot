@@ -335,6 +335,38 @@ def test_nothing_is_decided_without_admins(club):
     support.send_command(club, "/antraege", user_id=1)
 
     assert status(club) is Status.OPEN
+    support.assert_said(club, "An error occurred")
+
+
+@pytest.mark.parametrize(
+    "description, known",
+    [
+        ("Bad Request: user not found", True),
+        ("Bad Request: PARTICIPANT_ID_INVALID", True),
+        ("Bad Request: member list is inaccessible", False),
+    ],
+)
+def test_not_knowing_who_is_an_admin_is_an_error(club, description, known):
+    """Otherwise everybody it does not know lowers the majority"""
+    look_up = club.bot.get_chat_member.side_effect
+
+    def chat_member(chat_id, user_id):
+        if chat_id == support.LEISTUNGSADMIN_ID and user_id == 4:
+            raise ApiTelegramException(
+                "getChatMember",
+                None,
+                {"error_code": 400, "description": description},
+            )
+        return look_up(chat_id, user_id)
+
+    club.bot.get_chat_member.side_effect = chat_member
+    apply(club)
+
+    assert status(club) is (Status.OPEN if known else None)
+    if known:
+        assert "2 vo 3" in sent_to(club, support.LEISTUNGSADMIN_ID)[0]
+    else:
+        support.assert_said(club, "An error occurred")
 
 
 def test_an_application_nobody_decides_can_be_replaced(club):
@@ -496,6 +528,28 @@ def test_a_ban_that_stayed_is_lifted_later(club):
     write(club, "/beitreten")
     assert club.bot.unban_chat_member.call_count == 2
     assert LINK in sent_to(club, APPLICANT)[-1]
+
+
+def test_a_ban_after_the_approval_stays(club):
+    apply(club)
+    approve(club)
+    club.banned.add(APPLICANT)
+    write(club, "/beitreten")
+
+    support.assert_said(club, "wieder gsperrt")
+    club.bot.unban_chat_member.assert_not_called()
+    club.bot.create_chat_invite_link.assert_called_once()
+
+
+def test_who_was_let_in_before_the_vote_is_a_member_after_it(club):
+    apply(club)
+    club.strangers.clear()
+    approve(club)
+
+    assert status(club) is Status.JOINED
+    assert len(club.db.getMembers()) == 1
+    club.bot.create_chat_invite_link.assert_not_called()
+    support.assert_no_dev_error(club)
 
 
 @pytest.mark.parametrize("chat_id", [support.LEISTUNGSCHAT_ID, -5])

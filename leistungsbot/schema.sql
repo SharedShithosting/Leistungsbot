@@ -136,7 +136,9 @@ CREATE TABLE IF NOT EXISTS "applications" (
   "text"     TEXT      NOT NULL,
   "status"   TEXT      NOT NULL,
   "created"  TIMESTAMP NOT NULL,
-  "decided"  TIMESTAMP
+  "decided"  TIMESTAMP,
+  -- whether an earlier ban is out of the way. A later one is there to stay.
+  "ban_lifted" INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS "applications_open"
