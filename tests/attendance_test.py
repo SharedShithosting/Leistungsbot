@@ -327,6 +327,19 @@ def private(text):
     )
 
 
+def give_moons(app, count):
+    """Presses the buttons under the last question for a rating"""
+    buttons = support.callback_payloads(support.last_markup(app))
+    wanted = [b for b in buttons if b.get("🍻stars", [0])[-1] == count]
+    for data in (wanted[0], buttons[-1]):
+        support.press(
+            app,
+            data,
+            chat_type="private",
+            chat_id=support.ADMIN_USER_ID,
+        )
+
+
 @pytest.mark.parametrize("way", ["button", "link"])
 def test_both_ways_rate_the_leistungstag_asked_about(live, way):
     """And not the most recent normal one, as /rate_location does"""
@@ -343,7 +356,7 @@ def test_both_ways_rate_the_leistungstag_asked_about(live, way):
         )
     else:
         support.send(live, private(f"/start rate_{key}"))
-    support.send(live, private(live.helper.get_stars(4)))
+    give_moons(live, 4)
 
     support.assert_no_dev_error(live)
     assert live.db.getAvgLocationRating("Bar K") == 4
@@ -473,7 +486,7 @@ def test_rating_in_private_does_not_hijack_a_switcheroo(live):
     support.send_command(live, "1")
     support.send(live, private(f"/start rate_{rated}"))
     support.send_command(live, "Bar C")
-    support.send(live, private(live.helper.get_stars(4)))
+    give_moons(live, 4)
 
     support.assert_no_dev_error(live)
     support.assert_not_said(live, "WAHLBETRUG")
@@ -485,7 +498,7 @@ def test_rating_in_private_does_not_hijack_a_switcheroo(live):
 def test_only_a_second_rating_is_called_out(live, evening):
     for _ in range(2):
         support.send(live, private(f"/start rate_{evening}"))
-        support.send(live, private(live.helper.get_stars(4)))
+        give_moons(live, 4)
 
     support.assert_said(live, "WAHLBETRUG")
     assert (
@@ -499,7 +512,7 @@ def test_only_a_second_rating_is_called_out(live, evening):
 def test_a_stranger_cannot_rate(live, evening):
     live.strangers.add(support.ADMIN_USER_ID)
     support.send(live, private(f"/start rate_{evening}"))
-    support.send(live, private(live.helper.get_stars(1)))
+    give_moons(live, 1)
 
     support.assert_said(live, "nur für Leit ausm Leistungschat")
     assert live.db.getLocationRating(1) == (0, 0)

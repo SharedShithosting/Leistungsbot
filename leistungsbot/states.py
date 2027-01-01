@@ -38,7 +38,6 @@ class LeistungsState(StatesGroup):
     closePoll = State()
     sneakyClosePoll = State()
     removeLocation = State()
-    rateLocation = State()
     genericLeistungsmessage = State()
     switcherooLeistungstagNumber = State()
     switcherooAlternateLocation = State()
@@ -62,9 +61,9 @@ class UserContext:
     poller: PersistantLeistungsTagPoller | None = None
     #: The one /switcheroo is moving
     leistungstag: dict | None = None
-    #: The one a rating was asked for. Not the same field: the rating happens
-    #: in the private chat, and a /switcheroo may be open in the group.
-    rating: dict | None = None
+    #: The moons given so far, by leistungstag and criterion. Written down
+    #: once they press the button that says so.
+    ratings: dict[int, dict[str, int]] = field(default_factory=dict)
     #: Scratch file ids this user has open, see `Helper.store_to_rand_file`.
     #: Only `load_from_rand_file` used to delete one, so a search nobody
     #: approved and a preview somebody rejected stayed in the temp directory

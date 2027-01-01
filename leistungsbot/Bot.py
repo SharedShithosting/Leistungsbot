@@ -26,6 +26,7 @@ from leistungsbot.BotScheduler import Scheduler
 from leistungsbot.handlers.admin import AdminHandlers
 from leistungsbot.handlers.attendance import AttendanceHandlers
 from leistungsbot.handlers.beitritt import BeitrittHandlers
+from leistungsbot.handlers.bewertung import BewertungHandlers
 from leistungsbot.handlers.callbacks import CallbackHandlers
 from leistungsbot.handlers.general import GeneralHandlers
 from leistungsbot.handlers.history import HistoryHandlers
@@ -79,6 +80,7 @@ class LeistungsBot(
     StatistikHandlers,
     VoteHandlers,
     AttendanceHandlers,
+    BewertungHandlers,
     VereinHandlers,
     JahresHandlers,
     KontaktHandlers,
@@ -170,7 +172,6 @@ class LeistungsBot(
         ("get_zusatz_location", {"state": LeistungsState.zusatzLocation}),
         ("remove_location", {"state": LeistungsState.removeLocation}),
         ("search_location", {"state": LeistungsState.searchLocation}),
-        ("rate_location", {"state": LeistungsState.rateLocation}),
         ("contact_message", {"state": LeistungsState.contactMessage}),
         (
             "contact_without_text",

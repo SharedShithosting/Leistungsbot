@@ -77,7 +77,9 @@ def test_a_new_file_gets_the_whole_schema(db):
         "admin_log",
         "application_votes",
         "applications",
+        "criterion_rating",
         "leistungstag",
+        "leistungstag_photos",
         "location_rating",
         "location_votes",
         "locations",
@@ -85,6 +87,8 @@ def test_a_new_file_gets_the_whole_schema(db):
         "nomination_options",
         "nominations",
         "participants",
+        "payments",
+        "quotes",
         "roles",
     ]
     assert views == [

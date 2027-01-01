@@ -30,6 +30,7 @@ from telebot.types import ReplyKeyboardMarkup
 from telegram_bot_calendar import LSTEP
 from telegram_bot_calendar import DetailedTelegramCalendar
 
+from leistungsbot import kriterien
 from leistungsbot import leistungs_calendar
 from leistungsbot import leistungs_config as lc
 from leistungsbot import mentions
@@ -330,16 +331,6 @@ class Helper:
         markup = ReplyKeyboardMarkup(row_width=1, one_time_keyboard=True)
         for location in locations:
             markup.add(KeyboardButton(location[0]))
-        return markup
-
-    def rating_choices(self) -> list[str]:
-        """! Every rating there is, 0 to 5 in quarters"""
-        return [self.get_stars(i / 4) for i in range(21)]
-
-    def rating_keyboard(self):
-        markup = ReplyKeyboardMarkup(row_width=1, one_time_keyboard=True)
-        for stars in self.rating_choices():
-            markup.add(KeyboardButton(stars))
         return markup
 
     def virgine_location_button(self):
@@ -841,14 +832,6 @@ class Helper:
             res += "🌘"
         return res.ljust(5, "🌑")
 
-    def get_rating(self, rating: str):
-        return (
-            rating.count("🌕")
-            + rating.count("🌖") * 0.75
-            + rating.count("🌗") * 0.5
-            + rating.count("🌘") * 0.25
-        )
-
     def send_history_info(self, chat_id, leistungstag_key: int):
         ld = self.db.getLeistungstag(leistungstag_key)
         info = self.db.getLocationInfoByKey(ld["location"])
@@ -865,6 +848,12 @@ class Helper:
 {info.get('url')}""",
             )
         )
+
+        criteria = self.db.getCriteriaRatings(ld["location"])
+        for name in kriterien.in_order(criteria):
+            message += self.escape_markdown(
+                f"\n{name}: {criteria[name][0]:.2f}",
+            )
 
         self.bot.send_message(
             chat_id,

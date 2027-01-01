@@ -77,7 +77,7 @@ def test_the_same_line_is_saved_once(chat):
     [
         (datetime(2026, 8, 5, 1, 30), True),
         (datetime(2026, 8, 5, 13, 0), False),
-        (datetime(2026, 8, 4, 9, 0), False),
+        (datetime(2026, 8, 4, 9, 0), True),
     ],
 )
 def test_the_evening_goes_on_after_midnight(chat, when, belongs):

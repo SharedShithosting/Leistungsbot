@@ -97,6 +97,14 @@ class StatistikHandlers:
                     for place, location in enumerate(stats.top_locations, 1)
                 ],
             )
+        if stats.best_by_criterion:
+            blocks.append(
+                ["Des Beste in jeder Disziplin:"]
+                + [
+                    f"{criterion}: {best.name} {best.rating:.2f}"
+                    for criterion, best in stats.best_by_criterion.items()
+                ],
+            )
         blocks.append(self.attendance_lines(stats.attendance, with_names))
         return "\n\n".join("\n".join(block) for block in blocks)
 

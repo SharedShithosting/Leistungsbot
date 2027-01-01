@@ -63,6 +63,8 @@ METHODS = {
     "role": "press_role",
     "role_to": "press_role_to",
     "rate": "press_rate",
+    "stars": "press_stars",
+    "rated": "press_rated",
     "upvote": "press_upvote",
     "suggest": "press_suggest",
     "suggest_more": "press_suggest_more",

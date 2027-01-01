@@ -18,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from leistungsbot import kriterien
 from leistungsbot.db_members import CAME
 
 #: How long the rankings are
@@ -56,6 +57,8 @@ class Statistik:
     #: different locations visited
     locations: int
     top_locations: list[RatedLocation]
+    #: the best location by each criterion, see `leistungsbot.kriterien`
+    best_by_criterion: dict[str, RatedLocation]
     attendance: Attendance
 
     @property
@@ -104,11 +107,31 @@ def collect(db, year: int = None, today: date = None) -> Statistik:
         'GROUP BY "l"."key" '
         f'ORDER BY "rating" DESC, "votes" DESC, "name" LIMIT {TOP};',
     )
+    by_criterion: dict[str, RatedLocation] = {}
+    for row in rows(
+        'SELECT "r"."criterion" AS "criterion", "l"."name" AS "name", '
+        'AVG("r"."rating") AS "rating", COUNT(*) AS "votes" '
+        'FROM "criterion_rating" "r" '
+        'JOIN "locations" "l" ON "l"."key" = "r"."location" '
+        'WHERE "l"."key" IN '
+        '(SELECT "location" FROM "leistungstag" "lt" WHERE {where}) '
+        'GROUP BY "r"."criterion", "l"."key" '
+        'ORDER BY "rating" DESC, "votes" DESC, "l"."name";',
+    ):
+        # best first, so the first one of each criterion is it
+        by_criterion.setdefault(
+            row.pop("criterion"),
+            RatedLocation(row["name"], row["rating"], row["votes"]),
+        )
     return Statistik(
         by_type={row["type"]: row["n"] for row in by_type},
         by_year={row["year"]: row["n"] for row in by_year},
         locations=locations[0]["n"],
         top_locations=[RatedLocation(**row) for row in top_locations],
+        best_by_criterion={
+            name: by_criterion[name]
+            for name in kriterien.in_order(by_criterion)
+        },
         attendance=attendance(rows),
     )
 

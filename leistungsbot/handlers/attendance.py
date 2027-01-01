@@ -8,14 +8,11 @@
 
 from __future__ import annotations
 
-import re
-from datetime import date
 from datetime import datetime
 
 from leistungsbot import adminlog
 from leistungsbot import leistungs_config as lc
 from leistungsbot import leistungs_punkte
-from leistungsbot.states import LeistungsState
 
 
 class AttendanceHandlers:
@@ -107,49 +104,6 @@ class AttendanceHandlers:
         self.helper.edit_buttons(
             call.message,
             self.helper.attendance_keyboard(event, everybody),
-        )
-
-    # ──────────────────────────────── ratings ───────────────────────────────
-
-    def rate_from_link(self, message) -> bool:
-        """! Handles the `/start rate_12` a link in the group leads to
-
-        @returns Whether it was one, and there is something to rate
-        """
-        link = re.fullmatch(r"/start rate_([0-9]{1,9})", message.text.strip())
-        if not link or message.chat.type != "private":
-            return False
-        return self.ask_for_rating(message, message.chat, int(link[1]))
-
-    def press_rate(self, call, key) -> bool:
-        if call.message.chat.type == "private":
-            self.ask_for_rating(call, call.message.chat, key)
-        return False
-
-    def ask_for_rating(self, update, chat, key: int) -> bool:
-        """! Starts the same conversation as /rate_location
-
-        @param update The message or button press that asked for it
-        @returns Whether there is such a leistungstag in the past
-        """
-        leistungstag = self.helper.db.getLeistungstag(key)
-        if leistungstag is None or leistungstag["date"] > date.today():
-            return False
-        self.start_rating(update, chat.id, leistungstag)
-        return True
-
-    def start_rating(self, update, chat_id, leistungstag) -> None:
-        self.helper.send_location_info2(chat_id, leistungstag["location"])
-        self.bot.send_message(
-            chat_id,
-            "Wiafü Monde wüst erm geben?",
-            reply_markup=self.helper.rating_keyboard(),
-        )
-        self.context_of(update).rating = leistungstag
-        self.bot.set_state(
-            update.from_user.id,
-            LeistungsState.rateLocation,
-            chat_id,
         )
 
     # ─────────────────────────────── leaderboard ────────────────────────────

@@ -11,6 +11,15 @@ usernames:
   - 'MyCoolName'  # YOUR USERNAME THIS IS MANDTORY
 backupchat_id: "your-backup-channel-id"
 
+# Optional. What a location is rated by, these are the defaults. A renamed
+# criterion starts without ratings.
+# rating_criteria:
+#   - "🍺 Bier"
+#   - "🍽 Essen"
+#   - "🧾 Service"
+#   - "💶 Preis/Leistung"
+#   - "🛋 Ambiente"
+
 # Optional. The membership fee in euros per year, for /bezahlt and /kassa, and
 # whether members who owe it are reminded in private once a month.
 # membership_fee: "20"

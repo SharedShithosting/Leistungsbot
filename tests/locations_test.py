@@ -137,6 +137,17 @@ def rate_command(app, **kwargs):
     )
 
 
+def give_moons(app, count):
+    key = make_leistungstag()["key"]
+    for data in ({"🍻stars": [key, 0, count]}, {"🍻rated": key}):
+        support.press(
+            app,
+            data,
+            chat_type="private",
+            chat_id=support.ADMIN_USER_ID,
+        )
+
+
 def test_rating_in_private_asks_for_moons(private):
     rate_command(private)
 
@@ -152,54 +163,18 @@ def test_rating_in_private_shows_which_location(private):
 
 def test_a_rating_is_stored(private, db):
     rate_command(private)
-    support.send_command(
-        private,
-        private.helper.get_stars(4),
-        chat_type="private",
-        chat_id=support.ADMIN_USER_ID,
-    )
+    give_moons(private, 4)
 
-    db.rateLocationKey.assert_called_once()
-    assert db.rateLocationKey.call_args.args[2] == pytest.approx(4)
+    db.rateByCriteria.assert_called_once()
+    assert db.rateByCriteria.call_args.args[2] == {"🍺 Bier": 4}
     support.assert_said(private, "Danke, dei Bewertung")
 
 
-@pytest.mark.parametrize("text", ["hallo", "🌕" * 8, "🌕"])
-def test_what_is_not_a_rating_is_asked_for_again(private, db, text):
-    """It ends up on the website, so it has to be between 0 and 5."""
-    rate_command(private)
-
-    for answer in (text, private.helper.get_stars(4.25)):
-        support.send_command(
-            private,
-            answer,
-            chat_type="private",
-            chat_id=support.ADMIN_USER_ID,
-        )
-
-    support.assert_said(private, "Des is ka Bewertung")
-    db.rateLocationKey.assert_called_once()
-    assert db.rateLocationKey.call_args.args[2] == pytest.approx(4.25)
-
-
-def test_every_choice_reads_back_as_what_it_shows(app):
-    ratings = [
-        app.helper.get_rating(stars) for stars in app.helper.rating_choices()
-    ]
-
-    assert ratings == [quarter / 4 for quarter in range(21)]
-
-
 def test_rating_twice_is_called_out(private, db):
-    db.rateLocationKey.side_effect = sqlite3.IntegrityError("twice")
+    db.rateByCriteria.side_effect = sqlite3.IntegrityError("twice")
     rate_command(private)
 
-    support.send_command(
-        private,
-        private.helper.get_stars(4),
-        chat_type="private",
-        chat_id=support.ADMIN_USER_ID,
-    )
+    give_moons(private, 4)
 
     support.assert_said(private, "WAHLBETRUG")
     support.assert_not_said(private, "Danke")

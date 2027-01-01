@@ -173,7 +173,7 @@ def test_the_cancel_button_does_not_clear_somebody_else(app):
     enter(app, "normalLocation")
     app.bot.set_state(
         other,
-        LeistungsState.rateLocation,
+        LeistungsState.searchLocation,
         support.GROUP_CHAT_ID,
     )
 
@@ -181,7 +181,7 @@ def test_the_cancel_button_does_not_clear_somebody_else(app):
 
     assert support.state_of(app) is None
     assert (
-        support.state_of(app, user_id=other) == "LeistungsState:rateLocation"
+        support.state_of(app, user_id=other) == "LeistungsState:searchLocation"
     )
 
 
@@ -229,7 +229,7 @@ def test_cancel_only_clears_the_sender(app):
     enter(app, "normalLocation")
     app.bot.set_state(
         other,
-        LeistungsState.rateLocation,
+        LeistungsState.searchLocation,
         support.GROUP_CHAT_ID,
     )
 
@@ -237,5 +237,5 @@ def test_cancel_only_clears_the_sender(app):
 
     assert support.state_of(app) is None
     assert (
-        support.state_of(app, user_id=other) == "LeistungsState:rateLocation"
+        support.state_of(app, user_id=other) == "LeistungsState:searchLocation"
     )

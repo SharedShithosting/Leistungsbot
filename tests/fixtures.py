@@ -43,6 +43,8 @@ _API_METHODS = {
     "send_venue",
     "send_animation",
     "send_document",
+    "send_photo",
+    "send_media_group",
     "pin_chat_message",
     "unpin_chat_message",
     "delete_message",

@@ -418,7 +418,10 @@ class LeistungsDB(
             "VALUES (?, ?, ?);",
             (location_key, self.getUserKey(user_id), rating),
         )
-        # the rating is part of what a listener says about a leistungstag
+        self.announce_rating(location_key)
+
+    def announce_rating(self, location_key: int) -> None:
+        """! The rating is part of what a listener says about a leistungstag"""
         cursor = self.cursor(dictionary=True)
         cursor.execute(
             'SELECT * FROM "leistungstag" WHERE "location" = ?;',
@@ -426,6 +429,53 @@ class LeistungsDB(
         )
         for leistungstag in self.convert(cursor.fetchall()) or []:
             self.announce(Change.UPDATED, leistungstag)
+
+    def rateByCriteria(
+        self,
+        location_key: int,
+        user_id: int,
+        ratings: dict[str, int],
+    ) -> None:
+        """! Rates a location by several criteria, and overall by their mean
+
+        Raises `sqlite3.IntegrityError` for somebody who has rated it.
+        """
+        cursor = self.cursor()
+        member = self.getUserKey(user_id)
+        with self.mydb:
+            cursor.execute("BEGIN IMMEDIATE;")
+            cursor.execute(
+                'INSERT INTO "location_rating" '
+                '("location", "member", "rating") VALUES (?, ?, ?);',
+                (
+                    location_key,
+                    member,
+                    sum(ratings.values()) / len(ratings),
+                ),
+            )
+            cursor.executemany(
+                'INSERT INTO "criterion_rating" '
+                '("location", "member", "criterion", "rating") '
+                "VALUES (?, ?, ?, ?);",
+                [
+                    (location_key, member, criterion, rating)
+                    for criterion, rating in ratings.items()
+                ],
+            )
+        self.announce_rating(location_key)
+
+    def getCriteriaRatings(
+        self,
+        location_key: int,
+    ) -> dict[str, tuple[float, int]]:
+        """! The average of each criterion, and how many people rated it"""
+        rows = self.cursor().execute(
+            'SELECT "criterion", AVG("rating"), COUNT(*) '
+            'FROM "criterion_rating" WHERE "location" = ? '
+            'GROUP BY "criterion";',
+            (location_key,),
+        )
+        return {name: (average, count) for name, average, count in rows}
 
     def getLocationRating(self, location_key: int) -> tuple[float, int]:
         """! The average rating of a location and how many people gave one

@@ -98,6 +98,16 @@ CREATE TABLE IF NOT EXISTS "location_rating" (
 CREATE INDEX IF NOT EXISTS "location_rating_member"
   ON "location_rating" ("member");
 
+-- What the "rating" of a member in `location_rating` is the mean of. Nothing
+-- in here for the ratings from before there were criteria.
+CREATE TABLE IF NOT EXISTS "criterion_rating" (
+  "location"  INTEGER NOT NULL REFERENCES "locations" ("key"),
+  "member"    INTEGER NOT NULL REFERENCES "members" ("key"),
+  "criterion" TEXT    NOT NULL,
+  "rating"    INTEGER NOT NULL,
+  PRIMARY KEY ("location", "member", "criterion")
+);
+
 -- One row per member who answered the poll, whatever the answer was: no row
 -- means "has not voted", which is not the same as "said no".
 CREATE TABLE IF NOT EXISTS "participants" (
