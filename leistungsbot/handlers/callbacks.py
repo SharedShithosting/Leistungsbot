@@ -110,6 +110,16 @@ class CallbackHandlers:
             **details,
         )
 
+    def ask_which_leistungstag(self, call, question: str, markup) -> None:
+        # telegram turns down a keyboard without buttons
+        if not markup.keyboard:
+            question, markup = "So an Leistungstag hots nu kan gem.", None
+        self.bot.send_message(
+            call.message.chat.id,
+            question,
+            reply_markup=markup,
+        )
+
     def press_message(self, call, key: int | None) -> None:
         """! Sends what /message was given, as a reply to `key` or to nothing"""
         original = call.message.reply_to_message
@@ -240,19 +250,17 @@ class CallbackHandlers:
             elif cmd == "q":
                 self.process_search_location(call, call.message.chat.id, val)
             elif cmd == "history_type":
-                self.bot.send_message(
-                    call.message.chat.id,
+                self.ask_which_leistungstag(
+                    call,
                     "Welchen Leistungstag willst da anschaun?",
-                    reply_markup=self.helper.leistungstag_history_button(
-                        LeistungsTyp(val),
-                    ),
+                    self.helper.leistungstag_history_button(LeistungsTyp(val)),
                 )
             elif cmd == "purge_type":
-                self.bot.send_message(
-                    call.message.chat.id,
+                self.ask_which_leistungstag(
+                    call,
                     "Welchen Leistungstag willst löschen?",
-                    reply_markup=self.helper.leistungstag_dry_purge_button(
-                        LeistungsTyp(val),
+                    self.helper.leistungstag_dry_purge_button(
+                        LeistungsTyp(val)
                     ),
                 )
             elif cmd == "history":

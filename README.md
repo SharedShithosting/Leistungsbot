@@ -86,7 +86,8 @@ ratings and suggestions into points; the rules are in
 
 ### Members
 
-Whoever votes or rates becomes a member. `/mitglied` as a reply to somebody's
+Whoever votes or rates becomes a member. Rating and voting on the list is for
+people in the leistungschat. `/mitglied` as a reply to somebody's
 message adds them by hand, and `/mitglieder` lists everybody and is where an
 admin marks who has left. `/vorstand` shows who holds which office and
 `/set_vorstand` changes it.
@@ -144,8 +145,8 @@ line flags as well, `python -m leistungsbot --help` lists them.
 
 ### When it hangs
 
-The bot watches itself: when telegram has not answered or the scheduler has
-not moved for ten minutes it reports that to `chat_id` and exits, and
+The bot watches itself: when the loop that talks to telegram or the scheduler
+has not moved for ten minutes it reports that to `chat_id` and exits, and
 `restart: always` brings it back. `docker ps` shows the same as the
 container's health.
 

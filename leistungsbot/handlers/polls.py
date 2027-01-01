@@ -141,13 +141,9 @@ class PollHandlers:
         return False
 
     def press_suggest_more(self, call, type) -> bool:
-        self.bot.edit_message_reply_markup(
-            call.message.chat.id,
-            call.message.message_id,
-            reply_markup=self.helper.suggestion_buttons(
-                LeistungsTyp(type),
-                again=True,
-            ),
+        self.helper.edit_buttons(
+            call.message,
+            self.helper.suggestion_buttons(LeistungsTyp(type), again=True),
         )
         return True
 

@@ -57,8 +57,11 @@ class UserContext:
     """
 
     poller: PersistantLeistungsTagPoller | None = None
-    #: The one /switcheroo moves or a rating is about
+    #: The one /switcheroo is moving
     leistungstag: dict | None = None
+    #: The one a rating was asked for. Not the same field: the rating happens
+    #: in the private chat, and a /switcheroo may be open in the group.
+    rating: dict | None = None
     #: Scratch file ids this user has open, see `Helper.store_to_rand_file`.
     #: Only `load_from_rand_file` used to delete one, so a search nobody
     #: approved and a preview somebody rejected stayed in the temp directory

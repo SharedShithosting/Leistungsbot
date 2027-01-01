@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import datetime
 
 from leistungsbot.BotHelper import LeistungsTyp
@@ -106,7 +107,10 @@ class LocationHandlers:
                 return
             rating = self.helper.get_rating(message.text)
             # the one that was asked about, see `start_rating`
-            leistungstag = self.context_of(message).leistungstag
+            leistungstag = self.context_of(message).rating
+            if self.is_a_stranger(message.from_user, message.chat.id):
+                self.bot.delete_state(message.from_user.id)
+                return
             self.helper.db.rememberMember(
                 message.from_user.id,
                 message.from_user.full_name,
@@ -117,7 +121,7 @@ class LocationHandlers:
                     message.from_user.id,
                     rating,
                 )
-            except BaseException:
+            except sqlite3.IntegrityError:
                 self.bot.send_message(
                     message.chat.id,
                     "WAHLBETRUG!! Du host schomoi obgstimmt.",
@@ -144,8 +148,25 @@ class LocationHandlers:
         except Exception as error:
             self.helper.report_error(message, error)
 
+    def is_a_stranger(self, user, chat_id) -> bool:
+        """! Whether somebody is not in the leistungschat, and tells them
+
+        The bot answers anybody who writes to it, but what people think of
+        the locations is up to the group. Having an opinion also makes one a
+        member, whom the reminders then call by name in the group.
+        """
+        if self.helper.in_the_leistungschat(user.id):
+            return False
+        self.bot.send_message(
+            chat_id,
+            "Des is nur für Leit ausm Leistungschat.",
+        )
+        return True
+
     def press_upvote(self, call, key) -> bool:
         db = self.helper.db
+        if self.is_a_stranger(call.from_user, call.message.chat.id):
+            return False
         if db.getLocationInfoByKey(key) is None:
             self.bot.send_message(
                 call.message.chat.id,
@@ -157,11 +178,7 @@ class LocationHandlers:
             call.from_user.full_name,
         )
         db.toggleLocationVote(key, member)
-        self.bot.edit_message_reply_markup(
-            call.message.chat.id,
-            call.message.message_id,
-            reply_markup=self.helper.upvote_button(key),
-        )
+        self.helper.edit_buttons(call.message, self.helper.upvote_button(key))
         return True
 
     def process_search_location(self, update, chat_id, query):

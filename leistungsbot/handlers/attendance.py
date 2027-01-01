@@ -95,10 +95,9 @@ class AttendanceHandlers:
         return False
 
     def show_attendance(self, call, event, everybody: bool = False) -> None:
-        self.bot.edit_message_reply_markup(
-            call.message.chat.id,
-            call.message.message_id,
-            reply_markup=self.helper.attendance_keyboard(event, everybody),
+        self.helper.edit_buttons(
+            call.message,
+            self.helper.attendance_keyboard(event, everybody),
         )
 
     # ──────────────────────────────── ratings ───────────────────────────────
@@ -137,7 +136,7 @@ class AttendanceHandlers:
             "Wiafü Monde wüst erm geben?",
             reply_markup=self.helper.rating_keyboard(),
         )
-        self.context_of(update).leistungstag = leistungstag
+        self.context_of(update).rating = leistungstag
         self.bot.set_state(
             update.from_user.id,
             LeistungsState.rateLocation,

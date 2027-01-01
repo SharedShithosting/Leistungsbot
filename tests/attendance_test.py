@@ -458,3 +458,87 @@ def test_an_empty_leaderboard(live):
     support.send_command(live, "/leaderboard 1999")
 
     support.assert_said(live, "nix zum zöhn")
+
+
+# --- found in review ----------------------------------------------------
+
+
+def test_rating_in_private_does_not_hijack_a_switcheroo(live):
+    """Conversations are per chat, what is remembered is per person"""
+    add(live.db, YESTERDAY - timedelta(days=7), "p0", "Bar A")
+    rated = add(live.db, YESTERDAY, "p1", "Bar B")
+    live.db.addLocation("place-C", "Bar C")
+
+    support.send_command(live, "/switcheroo")
+    support.send_command(live, "1")
+    support.send(live, private(f"/start rate_{rated}"))
+    support.send_command(live, "Bar C")
+    support.send(live, private(live.helper.get_stars(4)))
+
+    support.assert_no_dev_error(live)
+    support.assert_not_said(live, "WAHLBETRUG")
+    names = [v["name"] for v in live.db.getVisits() if v["date"]]
+    assert names == ["Bar C", "Bar B"]
+    assert live.db.getAvgLocationRating("Bar B") == 4
+
+
+def test_only_a_second_rating_is_called_out(live, evening):
+    for _ in range(2):
+        support.send(live, private(f"/start rate_{evening}"))
+        support.send(live, private(live.helper.get_stars(4)))
+
+    support.assert_said(live, "WAHLBETRUG")
+    assert (
+        support.sent_texts(live).count(
+            "WAHLBETRUG!! Du host schomoi obgstimmt.",
+        )
+        == 1
+    )
+
+
+def test_a_stranger_cannot_rate(live, evening):
+    live.strangers.add(support.ADMIN_USER_ID)
+    support.send(live, private(f"/start rate_{evening}"))
+    support.send(live, private(live.helper.get_stars(1)))
+
+    support.assert_said(live, "nur für Leit ausm Leistungschat")
+    assert live.db.getLocationRating(1) == (0, 0)
+    assert len(live.db.getMembers()) == 3
+
+
+def test_a_network_error_does_not_end_the_round(live, jobs, evening):
+    def send_message(chat_id, *args, **kwargs):
+        if chat_id == ALMA:
+            raise OSError("timeout")
+
+    live.bot.send_message.side_effect = send_message
+
+    jobs.ask_for_ratings()
+
+    assert len(messages(live, BERTL)) == 1
+    assert "Alma" in messages(live, support.LEISTUNGSCHAT_ID)[0]
+
+
+def test_moving_it_means_booking_again(live, tomorrow):
+    live.db.addLocation("place-B", "Bar B")
+    live.db.setReserved(tomorrow)
+
+    live.db.switchLeistungstagLocation(tomorrow, 1, 2)
+
+    assert live.db.setReserved(tomorrow)
+
+
+def test_an_unchanged_keyboard_is_not_an_error(live, evening):
+    live.bot.edit_message_reply_markup.side_effect = ApiTelegramException(
+        "editMessageReplyMarkup",
+        "",
+        {
+            "error_code": 400,
+            "description": "Bad Request: message is not modified: same",
+        },
+    )
+
+    support.press(live, {"🍻noshow": [evening, BERTL]})
+
+    support.assert_no_dev_error(live)
+    assert came(live.db, evening) == ["Alma"]

@@ -331,19 +331,22 @@ class LeistungsBot(
         return thread
 
     def watch_polling(self, watchdog: health.Watchdog) -> None:
-        """! Counts every answer telegram gives to the polling as a beat
+        """! Counts every round of the polling as a beat
 
         Telebot keeps its loop to itself, but the loop goes through
         `get_updates`. It returns at least every 20 seconds, with an empty
         list when nothing happened, and raises when telegram is out of reach.
+        Both are a beat: telebot goes on trying during an outage, and a
+        restart would not end it.
         """
         get_updates = self.bot.get_updates
 
         @functools.wraps(get_updates)
         def watched(*args, **kwargs):
-            updates = get_updates(*args, **kwargs)
-            watchdog.beat("polling")
-            return updates
+            try:
+                return get_updates(*args, **kwargs)
+            finally:
+                watchdog.beat("polling")
 
         self.bot.get_updates = watched
 

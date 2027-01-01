@@ -64,10 +64,20 @@ class MemberTables:
         return self.convert(cursor.fetchone())
 
     def setMemberLeft(self, key: int, left: bool) -> None:
-        self.cursor().execute(
-            'UPDATE "members" SET "left" = ? WHERE "key" = ?;',
-            (datetime.now() if left else None, key),
-        )
+        """! Leaving also ends whatever role somebody had"""
+        cursor = self.cursor()
+        with self.mydb:
+            cursor.execute("BEGIN IMMEDIATE;")
+            cursor.execute(
+                'UPDATE "members" SET "left" = ? WHERE "key" = ?;',
+                (datetime.now() if left else None, key),
+            )
+            if left:
+                cursor.execute(
+                    'UPDATE "roles" SET "until" = ? '
+                    'WHERE "member" = ? AND "until" IS NULL;',
+                    (date.today(), key),
+                )
 
     # ────────────────────────────── attendance ──────────────────────────────
 
@@ -172,6 +182,15 @@ class MemberTables:
         for role, name in cursor.fetchall():
             roles.setdefault(Role(role), []).append(name)
         return roles
+
+    def getRoleHolders(self, role: Role) -> set[int]:
+        """! The keys of the members who hold a role right now"""
+        rows = self.cursor().execute(
+            'SELECT "member" FROM "roles" '
+            'WHERE "role" = ? AND "until" IS NULL;',
+            (int(role),),
+        )
+        return {row[0] for row in rows}
 
     def toggleRole(self, role: Role, member: int) -> bool:
         """! Gives somebody a role, or takes it away if they have it

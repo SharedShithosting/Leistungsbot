@@ -6,6 +6,7 @@
 # #############################################################################
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -198,6 +199,27 @@ class Helper:
                 InlineKeyboardButton(label, callback_data=json.dumps(data)),
             )
         return markup
+
+    @contextlib.contextmanager
+    def unchanged_is_fine(self):
+        """! For edits that may turn out to change nothing
+
+        Telegram answers those with an error. They happen when the same
+        buttons are on two messages, and one of them is out of date.
+        """
+        try:
+            yield
+        except ApiTelegramException as error:
+            if "message is not modified" not in error.description:
+                raise
+
+    def edit_buttons(self, message, markup) -> None:
+        with self.unchanged_is_fine():
+            self.bot.edit_message_reply_markup(
+                message.chat.id,
+                message.message_id,
+                reply_markup=markup,
+            )
 
     def send_lines(self, chat_id, lines: list[str]) -> None:
         """! Sends a list, in as many messages as telegram makes it take"""
@@ -483,7 +505,7 @@ class Helper:
         return self.leistungstag_type_button("🍻purge_type")
 
     def leistungstag_button(self, key: str, type: int, limit: int = 100):
-        history = self.db.getHistory(type, limit)
+        history = self.db.getHistory(type, limit) or []
         markup = InlineKeyboardMarkup(row_width=1)
         for i in range(len(history)):
             name = (
@@ -566,6 +588,21 @@ class Helper:
             user_id,
         )
         return member.status == "administrator" or member.status == "creator"
+
+    def in_the_leistungschat(self, user_id: int) -> bool:
+        try:
+            member = self.bot.get_chat_member(
+                lc.config["leistungschat_id"],
+                user_id,
+            )
+        except ApiTelegramException as error:
+            # what telegram says about somebody it never saw in there
+            if error.error_code != 400:
+                raise
+            return False
+        if member.status == "restricted":
+            return bool(member.is_member)
+        return member.status in ("creator", "administrator", "member")
 
     def sender_has_permission(self, msg):
         """! Whether the author of `msg` may run an admin command

@@ -217,3 +217,22 @@ def test_a_wrong_number_is_explained(live, argument):
     support.send_command(live, f"/adminlog {argument}")
 
     support.assert_said(live, "/adminlog 20")
+
+
+def test_whoever_leaves_gives_up_their_role(members):
+    members.db.toggleRole(Role.RECHNUNGSPRUEFER, ALMA)
+
+    members.db.setMemberLeft(ALMA, True)
+    members.db.setMemberLeft(ALMA, False)
+
+    assert members.db.getRoles() == {}
+
+
+def test_namesakes_are_told_apart(members):
+    members.db.rememberMember(BERTL, "Alma")
+    members.db.toggleRole(Role.OBMANN, ALMA)
+
+    support.press(members, {"🍻role": int(Role.OBMANN)})
+
+    labels = support.button_labels(support.last_markup(members))
+    assert sorted(labels) == ["Alma", "❌ Alma"]

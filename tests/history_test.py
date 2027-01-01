@@ -113,4 +113,14 @@ def test_empty_history_offers_nothing(app, db):
     support.press(app, {"🍻history_type": int(LeistungsTyp.NORMAL)})
 
     support.assert_no_dev_error(app)
-    assert support.button_labels(support.last_markup(app)) == []
+    support.assert_said(app, "hots nu kan gem")
+
+
+@pytest.mark.parametrize("button", ["history_type", "purge_type"])
+def test_a_kind_there_has_not_been_yet(app, db, button):
+    db.getHistory.return_value = None
+
+    support.press(app, {f"🍻{button}": int(LeistungsTyp.JAHRES)})
+
+    support.assert_no_dev_error(app)
+    support.assert_said(app, "hots nu kan gem")

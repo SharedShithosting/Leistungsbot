@@ -85,12 +85,13 @@ class VereinHandlers:
             left=left,
         )
         text, markup = self.members_list()
-        self.bot.edit_message_text(
-            text,
-            call.message.chat.id,
-            call.message.message_id,
-            reply_markup=markup,
-        )
+        with self.helper.unchanged_is_fine():
+            self.bot.edit_message_text(
+                text,
+                call.message.chat.id,
+                call.message.message_id,
+                reply_markup=markup,
+            )
         return True
 
     def add_member(self, message):
@@ -155,14 +156,14 @@ class VereinHandlers:
                 "I kenn nu kane Mitglieder, schau amoi in /mitglieder.",
             )
             return False
-        holders = self.helper.db.getRoles().get(role, [])
+        holders = self.helper.db.getRoleHolders(role)
         self.bot.send_message(
             call.message.chat.id,
             f"Wer wird {role.title}? Wer ❌ hot, hots jetzt und gibts ob.",
             reply_markup=self.helper.buttons(
                 [
                     (
-                        f"{'❌ ' if m['name'] in holders else ''}{m['name']}",
+                        f"{'❌ ' if m['key'] in holders else ''}{m['name']}",
                         {"🍻role_to": [val, m["key"]]},
                     )
                     for m in members

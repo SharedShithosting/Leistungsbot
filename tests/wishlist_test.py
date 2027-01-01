@@ -249,3 +249,12 @@ def test_without_a_name_it_is_the_whole_history(pubs):
 
     support.assert_said(pubs, "04.08.2026 Bar D\n11.08.2026 Bar D")
     support.assert_not_said(pubs, "Bar A")
+
+
+def test_a_stranger_has_no_say(pubs):
+    pubs.strangers.add(ME)
+
+    support.press(pubs, {"🍻upvote": 1})
+
+    support.assert_said(pubs, "nur für Leit ausm Leistungschat")
+    assert pubs.db.getMembers() == []

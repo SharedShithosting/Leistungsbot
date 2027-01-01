@@ -265,10 +265,14 @@ def app(monkeypatch, db, google, tmp_path):
     # check aimed at the bot instead of at the presser passes for anyone.
     # Everybody is an admin unless a test says otherwise, the bot included.
     plebs: set[int] = set()
+    # And who is not in it at all.
+    strangers: set[int] = set()
     record = recorder("get_chat_member")
 
     def chat_member(chat_id, user_id):
         record(chat_id, user_id)
+        if user_id in strangers:
+            return MagicMock(status="left")
         return MagicMock(
             status="member" if user_id in plebs else "administrator",
         )
@@ -281,6 +285,7 @@ def app(monkeypatch, db, google, tmp_path):
     lb.outbox = outbox
     lb.documents = documents
     lb.plebs = plebs
+    lb.strangers = strangers
     return lb
 
 

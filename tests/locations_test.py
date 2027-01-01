@@ -13,6 +13,7 @@ commands around it.
 
 from __future__ import annotations
 
+import sqlite3
 from unittest.mock import MagicMock
 
 import pytest
@@ -187,7 +188,7 @@ def test_every_choice_reads_back_as_what_it_shows(app):
 
 
 def test_rating_twice_is_called_out(private, db):
-    db.rateLocationKey.side_effect = RuntimeError("already voted")
+    db.rateLocationKey.side_effect = sqlite3.IntegrityError("twice")
     rate_command(private)
 
     support.send_command(

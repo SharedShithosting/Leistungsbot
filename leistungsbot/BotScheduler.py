@@ -15,7 +15,6 @@ from datetime import timedelta
 
 import schedule
 import telebot
-from telebot.apihelper import ApiTelegramException
 
 from leistungsbot import leistungs_config as lc
 from leistungsbot import mentions
@@ -227,7 +226,14 @@ class Scheduler:
                             [("🌕 Bewerten", {"🍻rate": leistungstag["key"]})],
                         ),
                     )
-                except ApiTelegramException:
+                except Exception:
+                    # usually somebody who never wrote to the bot, and it
+                    # must not cost the others their question
+                    logging.info(
+                        "could not ask member %s in private",
+                        member["key"],
+                        exc_info=True,
+                    )
                     unreachable.append(member)
             if unreachable:
                 self.ask_in_the_group(leistungstag, unreachable)

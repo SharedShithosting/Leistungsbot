@@ -74,7 +74,8 @@ def test_every_answer_from_telegram_is_a_beat(app):
     watchdog.beat.assert_called_once_with("polling")
 
 
-def test_no_answer_from_telegram_is_none(app):
+def test_an_outage_is_not_a_hang(app):
+    """The loop keeps trying by itself, a restart would not help"""
     app.bot.get_updates = MagicMock(side_effect=OSError("no network"))
     watchdog = MagicMock()
     app.watch_polling(watchdog)
@@ -82,7 +83,7 @@ def test_no_answer_from_telegram_is_none(app):
     with pytest.raises(OSError):
         app.bot.get_updates()
 
-    watchdog.beat.assert_not_called()
+    watchdog.beat.assert_called_once_with("polling")
 
 
 def test_a_hang_is_reported_and_ends_the_process(app, monkeypatch):

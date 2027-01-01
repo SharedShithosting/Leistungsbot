@@ -635,7 +635,9 @@ class LeistungsDB(MemberTables, LocationTables):
     ) -> None:
         cursor = self.cursor()
         cursor.execute(
-            'UPDATE "leistungstag" SET "location" = ? WHERE "key" = ?;',
+            # the table was booked at the other place
+            'UPDATE "leistungstag" SET "location" = ?, "reserved" = 0 '
+            'WHERE "key" = ?;',
             (new_location_id, lt_id),
         )
         self.announce(Change.UPDATED, self.getLeistungstag(lt_id))
