@@ -13,6 +13,7 @@ commands around it.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from unittest.mock import MagicMock
 
@@ -207,3 +208,34 @@ def test_rating_without_a_past_leistungstag_is_reported(app, db):
     rate_command(app)
 
     support.assert_said(app, "Hi Devs")
+
+
+def test_only_the_named_location_is_removed(app, db):
+    support.send_command(app, "/remove_location")
+    support.send_command(app, LOCATION_A["name"])
+    support.send_command(app, LOCATION_B["name"])
+
+    db.removeLocation.assert_called_once()
+    assert support.state_of(app) is None
+
+
+def test_a_stranger_adds_nothing(app):
+    app.strangers.add(support.ADMIN_USER_ID)
+
+    support.send_command(app, "/add_location")
+
+    support.assert_said(app, "nur für Leit ausm Leistungschat")
+    assert support.state_of(app) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Gasthäusl zur schönen Müllerin", 'Zum "Ä"' * 20],
+)
+def test_a_long_name_fits_into_the_button(app, name):
+    markup = app.helper.unkown_location_button(name)
+
+    data = markup.keyboard[0][1].callback_data
+    assert len(data.encode()) <= 64
+    assert name.startswith(json.loads(data)["🍻q"])
+    assert len(json.loads(data)["🍻q"]) >= 25

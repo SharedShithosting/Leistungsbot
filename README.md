@@ -86,8 +86,8 @@ ratings and suggestions into points; the rules are in
 
 ### Members
 
-Whoever votes or rates becomes a member. Rating and voting on the list is for
-people in the leistungschat. `/mitglied` as a reply to somebody's
+Whoever votes or rates becomes a member. Rating, voting on the list
+and adding to it is for people in the leistungschat. `/mitglied` as a reply to somebody's
 message adds them by hand, and `/mitglieder` lists everybody and is where an
 admin marks who has left. `/vorstand` shows who holds which office and
 `/set_vorstand` changes it.

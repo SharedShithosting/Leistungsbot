@@ -13,6 +13,7 @@ an ordinary poll about who is coming, started like any other.
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import date
 
 from telebot.apihelper import ApiTelegramException
@@ -24,6 +25,9 @@ from leistungsbot.BotHelper import LeistungsTyp
 
 class JahresHandlers:
     """The Jahresleistungstag, which takes two polls."""
+
+    #: Held while the votes are counted
+    counting = threading.Lock()
 
     def jahres_poll(self, message):
         try:
@@ -85,19 +89,22 @@ class JahresHandlers:
         try:
             if self.refused(message):
                 return
-            nomination = self.helper.db.getNomination()
-            if nomination is None:
-                self.bot.reply_to(
-                    message,
-                    "Do gibts nix zum zuamochn. Aufaungen duast mit "
-                    "/jahrespoll.",
-                )
-                return
-            # Closed already, but the button may have got lost: the votes
-            # are in the database, so it can be offered again.
-            if not nomination["closed"]:
-                self.count_votes(message, nomination)
+            # Two at once would both find it open, and the one who comes
+            # second gets no votes from telegram to write down.
+            with self.counting:
                 nomination = self.helper.db.getNomination()
+                if nomination is None:
+                    self.bot.reply_to(
+                        message,
+                        "Do gibts nix zum zuamochn. Aufaungen duast mit "
+                        "/jahrespoll.",
+                    )
+                    return
+                # Closed already, but the button may have got lost: the votes
+                # are in the database, so it can be offered again.
+                if not nomination["closed"]:
+                    self.count_votes(message, nomination)
+                    nomination = self.helper.db.getNomination()
             self.offer_winner(message, nomination)
         except Exception as error:
             self.helper.report_error(message, error)

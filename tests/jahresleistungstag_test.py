@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import date
 from types import SimpleNamespace
 
@@ -221,3 +222,50 @@ def test_the_calendar_names_it():
     # leistungs-site picks its icon by this
     title = leistungs_calendar.TITLES[int(LeistungsTyp.JAHRES)]
     assert title == "Jahresleistungstag"
+
+
+def test_closing_twice_at_once_keeps_the_votes(year):
+    """Telegram gives them to whoever closes the poll first, and only once"""
+    support.send_command(year, "/jahrespoll 2025")
+    second_is_here, first_is_done = threading.Event(), threading.Event()
+
+    def close():
+        support.send_command(year, "/close_jahrespoll")
+
+    second = threading.Thread(target=close)
+
+    def stop_poll(*args):
+        if threading.current_thread() is second:
+            second_is_here.set()
+            first_is_done.wait(5)
+            raise ApiTelegramException(
+                "stopPoll",
+                "",
+                {"error_code": 400, "description": "already been closed"},
+            )
+        second.start()
+        second_is_here.wait(0.3)
+        return SimpleNamespace(
+            options=[SimpleNamespace(voter_count=n) for n in (2, 5)],
+        )
+
+    year.bot.stop_poll.side_effect = stop_poll
+    close()
+    first_is_done.set()
+    second.join(5)
+
+    options = year.db.getNomination()["options"]
+    assert [option["votes"] for option in options] == [2, 5]
+
+
+def test_an_old_rating_counts_as_five_at_most(year):
+    year.db.rememberMember(support.ADMIN_USER_ID, "Alma")
+    year.db.rateLocation("Bar A", support.ADMIN_USER_ID, 12)
+
+    visited = year.db.getVisitedInYear(
+        2025,
+        int(LeistungsTyp.JAHRES),
+        date(2026, 1, 1),
+    )
+    for locations in (visited, year.db.getVisits()):
+        assert {v["rating"] for v in locations if v["name"] == "Bar A"} == {5}

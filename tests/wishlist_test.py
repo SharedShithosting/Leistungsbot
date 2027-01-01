@@ -127,7 +127,7 @@ def test_most_wanted_closest_and_longest_waiting():
         candidate(1, lat=40, added_at=datetime(2026, 5, 1)),
         candidate(2, lat=41, added_at=datetime(2024, 5, 1)),
         candidate(3, lat=48.1, added_at=datetime(2025, 5, 1)),
-        candidate(4, lat=42, votes=3),
+        candidate(4, lat=42, votes=3, added_at=datetime(2026, 5, 1)),
     ]
 
     assert keys(vorschlag.suggest(candidates, HERE)) == [4, 3, 2]
@@ -260,3 +260,16 @@ def test_a_stranger_has_no_say(pubs):
     # the button stays for everybody else
     pubs.bot.edit_message_reply_markup.assert_not_called()
     assert pubs.db.getMembers() == []
+
+
+def test_without_a_date_it_has_waited_longest():
+    """They were there before the bot wrote that down"""
+    candidates = [
+        candidate(1, lat=40, added_at=datetime(2026, 5, 1)),
+        candidate(2, lat=41),
+        candidate(3, lat=42),
+    ]
+
+    for seed in range(5):
+        picked = vorschlag.suggest(candidates, None, random.Random(seed))
+        assert picked[0]["key"] == 2

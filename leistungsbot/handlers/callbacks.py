@@ -112,6 +112,12 @@ class CallbackHandlers:
             **details,
         )
 
+    def end_search(self, call) -> None:
+        """! Ends the search of whoever pressed, and no other conversation"""
+        who = (call.from_user.id, call.message.chat.id)
+        if self.bot.get_state(*who) == LeistungsState.searchLocation.name:
+            self.bot.delete_state(*who)
+
     def ask_which_leistungstag(self, call, question: str, markup) -> None:
         # telegram turns down a keyboard without buttons
         if not markup.keyboard:
@@ -226,6 +232,7 @@ class CallbackHandlers:
                     )
                     # add_location consumed the scratch file
                     self.forget_scratch(call, val[0])
+                    self.end_search(call)
                     if res == LeistungsReturnCodes.DB_DUPLICATE:
                         self.bot.send_message(
                             call.message.chat.id,

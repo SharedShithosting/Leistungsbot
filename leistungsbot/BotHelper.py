@@ -558,6 +558,13 @@ class Helper:
         return markup
 
     def unkown_location_button(self, location):
+        # Telegram takes 64 bytes. What does not fit is cut off, the start of
+        # a name is enough for google to find it.
+        def data(name):
+            return json.dumps({"🍻q": name}, ensure_ascii=False)
+
+        while len(data(location).encode()) > 64:
+            location = location[:-1]
         markup = InlineKeyboardMarkup(row_width=2)
         markup.add(
             InlineKeyboardButton(
@@ -566,9 +573,7 @@ class Helper:
             ),
             InlineKeyboardButton(
                 "Jo",
-                callback_data=json.dumps(
-                    {"🍻q": location},
-                ),
+                callback_data=data(location),
             ),
         )
         return markup
@@ -980,8 +985,9 @@ class Helper:
             logging.exception("could not tell the user about the error")
 
         details = (
-            f"Hi Devs!!\nHandle This Error plox\n{error}\n\n"
-            f"Command: {getattr(message, 'text', None)}\n"
+            # cut, a message that is too long would not arrive at all
+            f"Hi Devs!!\nHandle This Error plox\n{str(error)[:1000]}\n\n"
+            f"Command: {str(getattr(message, 'text', None))[:1000]}\n"
             f"User: {getattr(message, 'from_user', None)}\n"
             f"Chat: {getattr(getattr(message, 'chat', None), 'id', None)}"
             f"{hint}"
