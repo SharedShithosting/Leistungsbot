@@ -35,13 +35,7 @@ from pathlib import Path
 
 MINIMUM = 75.0
 
-EXEMPT: dict[str, tuple[float, str]] = {
-    "leistungsbot/google_place.py": (
-        36.0,
-        "talks to the live google places api; google_place_test skips "
-        "without a key, so ci never executes most of it",
-    ),
-}
+EXEMPT: dict[str, tuple[float, str]] = {}
 
 
 def main(argv: list[str]) -> int:
