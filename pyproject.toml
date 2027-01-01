@@ -29,7 +29,7 @@ google-auth = "^2.56.2"
 
 
 [tool.poetry.scripts]
-leistungsbot = "leistungsbot.__main__:main"
+leistungsbot = "leistungsbot.Bot:main"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.0.3"
