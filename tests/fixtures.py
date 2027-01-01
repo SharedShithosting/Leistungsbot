@@ -64,6 +64,7 @@ _API_METHODS = {
     "approve_chat_join_request",
     "unban_chat_member",
     "leave_chat",
+    "get_chat",
     "send_chat_action",
 }
 

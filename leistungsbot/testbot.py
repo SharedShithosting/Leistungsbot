@@ -301,6 +301,9 @@ class TestBot(telebot.TeleBot):
     def get_me(self):
         return self.real.get_me()
 
+    def get_chat(self, chat_id):
+        return self.real.get_chat(chat_id)
+
     def get_chat_member(self, chat_id, user_id):
         return self.real.get_chat_member(chat_id, user_id)
 

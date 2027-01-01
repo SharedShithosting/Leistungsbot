@@ -41,6 +41,7 @@ from leistungsbot import adminlog
 from leistungsbot import health
 from leistungsbot import leistungs_config as lc
 from leistungsbot import owners
+from leistungsbot.handlers.gruppen import is_in_there
 from leistungsbot.handlers.gruppen import own_chats
 from leistungsbot.verein import Role
 from leistungsbot.web import auth
@@ -377,35 +378,69 @@ def decide_group():
         raise Refused("De Id vo ana Gruppn is negativ.")
     if str(chat_id) in own_chats():
         raise Refused("De steht in da Konfiguration, do bleib i.", 409)
+    title = look_up(chat_id)
     db().setChatAllowed(chat_id, allowed)
-    title = next(
-        chat["title"] for chat in db().getChats() if chat["chat_id"] == chat_id
-    )
-    left = False
+    left = None
     if not allowed:
-        try:
-            left = bool(bot().bot.leave_chat(chat_id))
-            db().noteChat(chat_id, title, False)
-        except ApiTelegramException as error:
-            # it was not in there
-            if error.error_code not in (400, 403):
-                raise
+        left = leave(chat_id, title)
     bot().helper.log_action(
         g.user,
         adminlog.GROUP,
         chat=title,
         allowed=allowed,
-        left=left or None,
+        left=left,
     )
     if allowed:
         return jsonify(done=f"In „{title}“ derf i sei.")
     return jsonify(
-        done=(
-            f"Aus „{title}“ bin i gaunga."
-            if left
-            else f"In „{title}“ geh i ned eine."
-        ),
+        done={
+            True: f"Aus „{title}“ bin i gaunga.",
+            False: f"„{title}“ is gsperrt, oba i kum grod ned aussa. "
+            "Probiers glei numoi.",
+            None: f"In „{title}“ geh i ned eine.",
+        }[left],
     )
+
+
+def look_up(chat_id: int) -> str:
+    """! Writes down what telegram knows about a chat
+
+    Nobody tells the bot about the ones it was in before it kept a list, or
+    what happened while it was not running.
+
+    @returns The title, or the id if there is none
+    """
+    known = {chat["chat_id"]: chat["title"] for chat in db().getChats()}
+    title = known.get(chat_id) or str(chat_id)
+    present = False
+    try:
+        title = bot().bot.get_chat(chat_id).title or title
+        present = is_in_there(
+            bot().bot.get_chat_member(chat_id, bot().bot.user.id),
+        )
+    except ApiTelegramException as error:
+        # it is not in there, so telegram does not say anything
+        if error.error_code not in (400, 403):
+            raise
+    db().noteChat(chat_id, title, present)
+    return title
+
+
+def leave(chat_id: int, title: str) -> bool | None:
+    """! @returns Whether it has left, `None` if it was not in there"""
+    try:
+        bot().bot.leave_chat(chat_id)
+    except ApiTelegramException as error:
+        if error.error_code in (400, 403):
+            db().noteChat(chat_id, title, False)
+            return None
+        logging.warning("could not leave %s", chat_id, exc_info=True)
+        return False
+    except Exception:
+        logging.warning("could not leave %s", chat_id, exc_info=True)
+        return False
+    db().noteChat(chat_id, title, False)
+    return True
 
 
 # ────────────────────────────── log, upkeep ──────────────────────────────

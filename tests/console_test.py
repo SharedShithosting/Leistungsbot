@@ -356,6 +356,7 @@ def test_the_groups(inside, owned):
 
 def test_blocking_a_group_leaves_it(inside, owned):
     owned.db.noteChat(-5001, "Kegelrunde", True)
+    owned.bot.get_chat.return_value = SimpleNamespace(title="Kegelrunde")
 
     inside.post("/groups", chat_id=-5001, allowed=False)
 
@@ -365,24 +366,63 @@ def test_blocking_a_group_leaves_it(inside, owned):
     assert owned.db.getAdminLog(1)[0]["details"]["chat"] == "Kegelrunde"
 
 
-def test_blocking_one_it_is_not_in(inside, owned):
-    owned.bot.leave_chat.side_effect = ApiTelegramException(
-        "leaveChat",
+def nowhere_near(*_):
+    raise ApiTelegramException(
+        "getChat",
         None,
-        {"error_code": 400, "description": "Bad Request: chat not found"},
+        {"error_code": 403, "description": "Forbidden: bot was kicked"},
     )
+
+
+def test_blocking_one_it_is_not_in(inside, owned):
+    """Nobody told it that it was thrown out, and now it finds out"""
+    owned.db.noteChat(-5001, "Kegelrunde", True)
+    owned.bot.get_chat.side_effect = nowhere_near
+    owned.bot.leave_chat.side_effect = nowhere_near
 
     answer = inside.post("/groups", chat_id=-5001, allowed=False)
 
-    assert "geh i ned eine" in answer["done"]
+    assert answer["done"] == "In „Kegelrunde“ geh i ned eine."
     assert owned.db.getChatAllowed(-5001) is False
+    assert owned.db.getChats()[0]["present"] == 0
 
 
-def test_allowing_one(inside, owned):
+def test_allowing_one_it_has_been_in_for_long(inside, owned):
+    owned.bot.get_chat.return_value = SimpleNamespace(title="Kegelrunde")
+
+    answer = inside.post("/groups", chat_id=-5001, allowed=True)
+
+    assert "Kegelrunde" in answer["done"]
+    chat = owned.db.getChats()[0]
+    assert (chat["title"], chat["present"], chat["allowed"]) == (
+        "Kegelrunde",
+        1,
+        1,
+    )
+    owned.bot.leave_chat.assert_not_called()
+
+
+def test_allowing_one_in_advance(inside, owned):
+    owned.bot.get_chat.side_effect = nowhere_near
+
     inside.post("/groups", chat_id=-5001, allowed=True)
 
     assert owned.db.getChatAllowed(-5001) is True
-    owned.bot.leave_chat.assert_not_called()
+    assert owned.db.getChats()[0]["present"] == 0
+
+
+def test_not_getting_out_right_now(inside, owned):
+    """Blocked it is, and nobody is told that the bot has left"""
+    owned.db.noteChat(-5001, "Kegelrunde", True)
+    owned.bot.leave_chat.side_effect = RuntimeError("timeout")
+    owned.bot.get_chat.return_value = SimpleNamespace(title="Kegelrunde")
+
+    answer = inside.post("/groups", chat_id=-5001, allowed=False)
+
+    assert "kum grod ned aussa" in answer["done"]
+    assert owned.db.getChatAllowed(-5001) is False
+    assert owned.db.getChats()[0]["present"] == 1
+    assert owned.db.getAdminLog(1)[0]["action"] == "gruppe"
 
 
 def test_it_never_leaves_its_own(inside, owned):

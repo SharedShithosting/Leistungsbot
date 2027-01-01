@@ -181,7 +181,7 @@ async function groups() {
                     "span",
                     { className: "row" },
                     one.allowed === true ? null : action("Erlaubn", () => decideGroup(+one.chat_id, one.title, true), "quiet"),
-                    one.allowed === false ? null : action("Sperrn", () => decideGroup(+one.chat_id, one.title, false), "bad"),
+                    one.allowed === false && !one.present ? null : action("Sperrn", () => decideGroup(+one.chat_id, one.title, false), "bad"),
                   ),
           ],
         ],
