@@ -143,6 +143,24 @@ class LeistungsBot(
         ("rate_location", {"state": LeistungsState.rateLocation}),
         ("contact_message", {"state": LeistungsState.contactMessage}),
         (
+            "contact_without_text",
+            {
+                "state": LeistungsState.contactMessage,
+                "content_types": [
+                    "photo",
+                    "document",
+                    "voice",
+                    "audio",
+                    "video",
+                    "video_note",
+                    "animation",
+                    "sticker",
+                    "location",
+                    "contact",
+                ],
+            },
+        ),
+        (
             "switcheroo_leistungstag_number",
             {"state": LeistungsState.switcherooLeistungstagNumber},
         ),
@@ -271,12 +289,10 @@ class LeistungsBot(
             # `@bot.message_handler` defaults content_types to text,
             # `register_message_handler` hands the None straight through and
             # a handler without content types matches every kind of message.
-            # Passing it explicitly keeps these handlers text only.
-            bot.register_message_handler(
-                function,
-                content_types=["text"],
-                **kwargs,
-            )
+            # Passing it explicitly keeps these handlers text only, unless
+            # the table says otherwise.
+            kwargs.setdefault("content_types", ["text"])
+            bot.register_message_handler(function, **kwargs)
 
     def ends_the_conversation(self, handler):
         """! Wraps a command handler so it starts from a clean state

@@ -106,3 +106,51 @@ def test_a_message_that_got_lost_is_not_confirmed(app):
 
     support.assert_said(app, "An error occurred")
     support.assert_not_said(app, "is bei de Admins")
+
+
+def test_anything_but_text_is_answered(app):
+    write(app, "/kontakt")
+    photo = support.make_message(
+        "",
+        user_id=VISITOR,
+        chat_id=VISITOR,
+        chat_type="private",
+    )
+    photo.content_type = "photo"
+    support.send(app, photo)
+
+    support.assert_said(app, "nur an Text")
+    assert forwarded(app) == []
+
+    write(app, "Derf i beitreten?")
+    assert len(forwarded(app)) == 1
+
+
+def test_a_failing_note_does_not_lift_the_limit(app):
+    def send_message(chat_id, *args, **kwargs):
+        if chat_id == support.LEISTUNGSADMIN_ID:
+            raise RuntimeError("too many requests")
+
+    app.bot.send_message.side_effect = send_message
+
+    write(app, "/kontakt")
+    for _ in range(3):
+        write(app, "Derf i beitreten?")
+
+    assert len(forwarded(app)) == 1
+
+
+def test_the_note_belongs_to_its_message(app):
+    """Two people may write at the same moment"""
+    app.bot.forward_message.return_value.message_id = 4711
+
+    write(app, "/kontakt")
+    write(app, "Derf i beitreten?")
+
+    (note,) = [
+        call
+        for call in app.bot.send_message.call_args_list
+        if call.args[0] == support.LEISTUNGSADMIN_ID
+    ]
+    assert note.kwargs["reply_to_message_id"] == 4711
+    assert str(VISITOR) in note.args[1].split("</a>")[1]

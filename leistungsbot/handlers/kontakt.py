@@ -68,11 +68,14 @@ class KontaktHandlers:
             if self.wrote_too_often(message):
                 return
             admins = lc.config["leistungsadmin_id"]
-            self.bot.forward_message(
+            forwarded = self.bot.forward_message(
                 admins,
                 message.chat.id,
                 message.message_id,
             )
+            # right away: whatever fails below, the admins have it
+            self.context_of(message).contacted.append(datetime.now())
+            self.bot.delete_state(message.from_user.id, message.chat.id)
             # A forwarded message does not link to everybody: who it came
             # from is up to their privacy settings.
             sender = mentions.mention(
@@ -81,16 +84,28 @@ class KontaktHandlers:
                     "name": message.from_user.full_name,
                 },
             )
+            username = message.from_user.username
+            handle = f"@{username}" if username else message.from_user.id
             self.bot.send_message(
                 admins,
-                f"☝️ A Nachricht an eich von {sender}. Bitte direkt antworten.",
+                f"☝️ A Nachricht an eich von {sender} ({handle}). "
+                "Bitte privat schreiben, a Antwort do herin kummt ned an.",
                 parse_mode=mentions.PARSE_MODE,
+                reply_to_message_id=forwarded.message_id,
             )
-            self.context_of(message).contacted.append(datetime.now())
-            self.bot.delete_state(message.from_user.id, message.chat.id)
             self.bot.send_message(
                 message.chat.id,
                 "Danke, dei Nachricht is bei de Admins!",
+            )
+        except Exception as error:
+            self.helper.report_error(message, error)
+
+    def contact_without_text(self, message):
+        try:
+            self.bot.send_message(
+                message.chat.id,
+                "I kann nur an Text weitergeben. Schreib ma des bitte, "
+                "oder losses mit /cancel bleibn.",
             )
         except Exception as error:
             self.helper.report_error(message, error)
