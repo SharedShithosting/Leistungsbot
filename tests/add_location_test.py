@@ -157,3 +157,17 @@ def test_unknown_poll_location_can_be_searched_from_the_poll(app, db):
 
     support.assert_no_dev_error(app)
     support.assert_said(app, "Suach da aus wost willst")
+
+
+def test_afterwards_a_message_is_just_a_message(app, google):
+    """And not the next thing to look for"""
+    payloads = search(app)
+    support.press(app, payloads[0])
+    approve = next(
+        p
+        for p in support.callback_payloads(support.last_markup(app))
+        if "🍻select" in p and p["🍻select"][1] >= 0
+    )
+    support.press(app, approve)
+
+    assert support.state_of(app) is None
