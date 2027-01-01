@@ -70,6 +70,7 @@ CANCEL = Command(
     "cancel",
     "Cancel current conversation",
 )
+APP = Command("app", "Open the Leistungstag app")
 KONTAKT = Command("kontakt", "Write a message to the admins")
 BEITRETEN = Command("beitreten", "Apply to become a member")
 SENDNUDES = Command("sendnudes", "😈")
@@ -208,6 +209,7 @@ ALL: tuple[Command, ...] = (
     ALIVE,
     VERSION,
     CANCEL,
+    APP,
     KONTAKT,
     BEITRETEN,
     SENDNUDES,

@@ -78,6 +78,7 @@ class GeneralHandlers:
                 self.rate_from_link(message)
                 or self.contact_from_link(message)
                 or self.application_from_link(message)
+                or self.app_from_link(message)
             ):
                 return
         except Exception as error:

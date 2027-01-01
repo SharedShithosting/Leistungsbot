@@ -1007,13 +1007,20 @@ class Helper:
         except Exception:
             logging.exception("could not tell the user about the error")
 
-        details = (
-            # cut, a message that is too long would not arrive at all
-            f"Hi Devs!!\nHandle This Error plox\n{str(error)[:1000]}\n\n"
+        self.tell_the_devs(
+            error,
             f"Command: {str(getattr(message, 'text', None))[:1000]}\n"
             f"User: {getattr(message, 'from_user', None)}\n"
             f"Chat: {getattr(getattr(message, 'chat', None), 'id', None)}"
-            f"{hint}"
+            f"{hint}",
+        )
+
+    def tell_the_devs(self, error, where: str) -> None:
+        """! @param where What went wrong, for whoever looks into it"""
+        details = (
+            # cut, a message that is too long would not arrive at all
+            f"Hi Devs!!\nHandle This Error plox\n{str(error)[:1000]}\n\n"
+            f"{where}"
         )
         try:
             self.bot.send_message(lc.config["chat_id"], details)

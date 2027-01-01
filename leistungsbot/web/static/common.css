@@ -1,0 +1,232 @@
+/* The colours are the ones of whoever's telegram this is opened in. Outside
+   of telegram, and in an old one, the fallbacks apply. */
+:root {
+  color-scheme: light dark;
+  --page: var(--tg-theme-secondary-bg-color, light-dark(#f1ede4, #17150f));
+  --card: var(--tg-theme-bg-color, light-dark(#fffdf8, #221f17));
+  --text: var(--tg-theme-text-color, light-dark(#231d10, #f3ecdb));
+  --hint: var(--tg-theme-hint-color, light-dark(#6d6450, #a99e85));
+  --link: var(--tg-theme-link-color, light-dark(#8a5a00, #f0b440));
+  --fill: var(--tg-theme-button-color, light-dark(#8a5a00, #f0b440));
+  --on-fill: var(--tg-theme-button-text-color, light-dark(#fff, #231d10));
+  --bad: var(--tg-theme-destructive-text-color, light-dark(#b3261e, #ff8a80));
+  --line: color-mix(in srgb, var(--hint) 28%, transparent);
+  --round: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    16px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.15rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: 0.95rem;
+  color: var(--hint);
+}
+
+a {
+  color: var(--link);
+}
+
+.hint {
+  color: var(--hint);
+  font-size: 0.9rem;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--round);
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.row.between {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+.row.end {
+  justify-content: flex-end;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+button {
+  border: 0;
+  padding: 8px 16px;
+  background: var(--fill);
+  color: var(--on-fill);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.quiet {
+  background: color-mix(in srgb, var(--hint) 16%, transparent);
+  color: var(--text);
+}
+
+button.bad {
+  background: none;
+  color: var(--bad);
+  box-shadow: inset 0 0 0 1.5px var(--bad);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--hint);
+  background: var(--card);
+}
+
+input[type="checkbox"] {
+  width: 22px;
+  min-height: 22px;
+  flex: none;
+  accent-color: var(--fill);
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 400;
+}
+
+form {
+  display: grid;
+  gap: 12px;
+}
+
+dialog {
+  border: 0;
+  border-radius: 16px;
+  padding: 20px;
+  width: min(420px, calc(100vw - 32px));
+  background: var(--card);
+  color: var(--text);
+}
+
+dialog[open] {
+  display: grid;
+  gap: 14px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+ul.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+ul.list > li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+ul.list > li:first-child {
+  border-top: 0;
+}
+
+#toast {
+  position: fixed;
+  z-index: 5;
+  left: 16px;
+  right: 16px;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  margin: auto;
+  max-width: 480px;
+  width: fit-content;
+  padding: 12px 16px;
+  border-radius: var(--round);
+  background: var(--text);
+  color: var(--card);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+#toast.shown {
+  visibility: visible;
+  opacity: 1;
+}
+
+#toast.bad {
+  border-left: 6px solid var(--bad);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

@@ -172,6 +172,35 @@ tell it who is in there otherwise.
 What the admins do is written down, `/adminlog` shows the latest entries.
 
 
+### The app
+
+With `webapp_url` set there is also a page inside telegram, behind the menu
+button of the private chat with the bot and behind `/app`. Everybody gets the
+next leistungstag, the history, the wish list and the statistics. Names,
+photos and quotes are only for the people in the leistungschat, and so are
+rating, voting and adding a location. The admins of the leistungschat can also
+do there what otherwise takes a command: start, close and delete a poll, send
+a reminder, move a leistungstag, say who was there, look after the fees and
+the locations, send a message or a backup, and read the log. The chat commands
+stay.
+
+Telegram only opens an https address, so this needs a reverse proxy that has a
+certificate and passes everything on to port 8080 (`web_port`) of the bot:
+
+1. Publish the port to the proxy, see the commented lines in
+   `docker-compose.yml`.
+2. Set `webapp_url` to the address, for example `https://app.example.com`, and
+   `web_proxies: 1`. The latter says how many proxies there are, so that the
+   bot can tell the visitors from the proxy.
+3. Restart the bot. It sets up the menu button by itself.
+
+Outside of docker the bot only listens on `127.0.0.1`, `web_host` changes
+that. Every request is checked: it needs the signature telegram gives to
+whoever opens the app, which is good for twelve hours, and the admin part asks
+telegram whether that person is an admin. Somebody in the testing mode can look
+but not change anything, because nothing in the app is a test.
+
+
 ### Trying things out
 
 `/testmodus` in a private chat with the bot lets an admin try things out
@@ -232,6 +261,7 @@ have to be set:
 | `membership_fee`, `fee_reminder` | optional, see [Membership fees](#membership-fees) |
 | `rating_criteria` | optional, see [Ratings](#ratings) |
 | `evening_ends`, `slideshow_day` | optional, see [above](#photos-quotes-and-looking-back) |
+| `webapp_url`, `web_host`, `web_port`, `web_proxies` | optional, see [The app](#the-app) |
 | `backupchat_id` | optional, where `/backup` sends the database |
 | `calendar` | optional, see below |
 

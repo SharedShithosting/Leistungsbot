@@ -27,6 +27,7 @@ from leistungsbot import leistungs_config as lc
 from leistungsbot.BotHelper import Helper
 from leistungsbot.BotScheduler import Scheduler
 from leistungsbot.handlers.admin import AdminHandlers
+from leistungsbot.handlers.app import AppHandlers
 from leistungsbot.handlers.attendance import AttendanceHandlers
 from leistungsbot.handlers.beitritt import BeitrittHandlers
 from leistungsbot.handlers.bewertung import BewertungHandlers
@@ -96,6 +97,7 @@ class LeistungsBot(
     FotoHandlers,
     InlineHandlers,
     BeitrittHandlers,
+    AppHandlers,
     AdminHandlers,
     TestmodusHandlers,
     CallbackHandlers,
@@ -154,6 +156,7 @@ class LeistungsBot(
         ("admin_log", {"commands": Commands.ADMINLOG.names}),
         ("testmodus", {"commands": Commands.TESTMODUS.names}),
         ("rate_location_handler", {"commands": Commands.RATE_LOCATION.names}),
+        ("app", {"commands": Commands.APP.names}),
         ("kontakt", {"commands": Commands.KONTAKT.names}),
         ("beitreten", {"commands": Commands.BEITRETEN.names}),
         ("show_locations", {"commands": Commands.SHOW_LOCATIONS.names}),
@@ -572,6 +575,7 @@ def main():
     print("Starting LeistungsBot")
     lb = LeistungsBot()
     lb.publish_commands()
+    lb.start_web()
     lb.sweep_scratch_files()
     lb.resume_tests()
     lb.sync_calendar()

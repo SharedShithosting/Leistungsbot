@@ -1,0 +1,222 @@
+# #############################################################################
+#  "THE BEER-WARE LICENSE" (Revision 42):                                     #
+#  @eckphi wrote this file. As long as you retain this notice you             #
+#  can do whatever you want with this stuff. If we meet some day, and you think
+#  this stuff is worth it, you can buy me a beer in return Poul-Henning Kamp  #
+# #############################################################################
+"""The web server next to the polling loop, and what its pages share."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from datetime import datetime
+
+import waitress
+from flask import Flask
+from flask import Response
+from flask import current_app
+from flask import jsonify
+from flask import request
+from telebot.apihelper import ApiTelegramException
+from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from leistungsbot import leistungs_config as lc
+from leistungsbot.web import auth
+
+#: How long a yes or no of telegram is good for, in seconds. Every request
+#: would otherwise be one to telegram as well.
+REMEMBERED = 60
+
+#: No request needs more, the longest is a message for the leistungschat
+MAX_BODY = 64 * 1024
+
+#: The web versions of telegram show the mini app in a frame
+FRAMED_BY = "https://web.telegram.org https://*.telegram.org"
+
+HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+
+
+class Refused(Exception):
+    """! A request that gets an answer, just not the one it wanted"""
+
+    def __init__(self, text: str, status: int = 400) -> None:
+        super().__init__(text)
+        self.text = text
+        self.status = status
+
+
+class Permissions:
+    """! What telegram says about somebody, remembered for a moment"""
+
+    def __init__(self, helper, clock=time.monotonic) -> None:
+        self.helper = helper
+        self.clock = clock
+        self.known: dict[tuple, tuple[float, bool]] = {}
+
+    def is_admin(self, user_id: int) -> bool:
+        try:
+            return self.ask(self.helper.user_has_permission, user_id)
+        except ApiTelegramException as error:
+            # what telegram says about somebody it never saw in there
+            if error.error_code != 400:
+                raise
+            return False
+
+    def handles_money(self, user_id: int) -> bool:
+        """! An admin, or the Kassier, who need not be one"""
+        return self.is_admin(user_id) or (
+            self.is_member(user_id) and bot().may_handle_money(user_id)
+        )
+
+    def is_member(self, user_id: int) -> bool:
+        return self.ask(self.helper.in_the_leistungschat, user_id)
+
+    def ask(self, question, user_id: int) -> bool:
+        key = (question.__name__, user_id)
+        now = self.clock()
+        known = self.known.get(key)
+        if known and known[0] > now:
+            return known[1]
+        answer = bool(question(user_id))
+        if len(self.known) > 1000:
+            self.known.clear()
+        self.known[key] = (now + REMEMBERED, answer)
+        return answer
+
+    def forget(self) -> None:
+        self.known.clear()
+
+
+def create_app(bot) -> Flask:
+    """! @param bot The `LeistungsBot` whose pages these are"""
+    from leistungsbot.web import admin
+    from leistungsbot.web import miniapp
+
+    app = Flask(__name__, static_folder="static", static_url_path="/static")
+    app.config["MAX_CONTENT_LENGTH"] = MAX_BODY
+    app.extensions["leistungsbot"] = bot
+    app.extensions["permissions"] = Permissions(bot.helper)
+    # one at a time: pressed twice, the second has to see what the first did
+    app.extensions["writing"] = threading.Lock()
+    app.register_blueprint(miniapp.pages)
+    app.register_blueprint(miniapp.api, url_prefix="/api")
+    app.register_blueprint(admin.api, url_prefix="/api/admin")
+    app.register_error_handler(Refused, refused)
+    app.register_error_handler(Exception, broken)
+    app.after_request(add_headers)
+    proxies = lc.config.get("web_proxies") or 0
+    if proxies:
+        # the address of the visitor, as the last of our own proxies saw it
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxies, x_proto=0)
+    return app
+
+
+def bot():
+    return current_app.extensions["leistungsbot"]
+
+
+def permissions() -> Permissions:
+    return current_app.extensions["permissions"]
+
+
+def writing() -> threading.Lock:
+    return current_app.extensions["writing"]
+
+
+def refused(error: Refused):
+    return jsonify(error=error.text), error.status
+
+
+def broken(error: Exception):
+    """! Tells the devs, and the visitor no more than that they know"""
+    if isinstance(error, HTTPException):
+        return jsonify(error=error.name), error.code
+    logging.exception("%s %s failed", request.method, request.path)
+    bot().helper.tell_the_devs(
+        error,
+        f"Web: {request.method} {request.path}",
+    )
+    return (
+        jsonify(error="Do is wos schiefgaunga. De Devs wissn Bescheid."),
+        500,
+    )
+
+
+def add_headers(response: Response) -> Response:
+    for name, value in HEADERS.items():
+        response.headers.setdefault(name, value)
+    if "Content-Security-Policy" not in response.headers:
+        response.headers["Content-Security-Policy"] = policy(
+            frame_ancestors="'none'",
+        )
+    if request.path.startswith("/static/"):
+        # a new version of the bot is a new version of these
+        response.headers["Cache-Control"] = "no-cache"
+    else:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def policy(frame_ancestors: str, frames: str = "'none'") -> str:
+    """! What the browser may load: our own files and telegram's script"""
+    return (
+        "default-src 'none'; connect-src 'self'; font-src 'self'; "
+        "img-src 'self' blob: data:; "
+        "script-src 'self' https://telegram.org; style-src 'self'; "
+        f"frame-src {frames}; frame-ancestors {frame_ancestors}; "
+        "base-uri 'none'; form-action 'none'"
+    )
+
+
+def value(name: str, kind: type, default=Refused):
+    """! One value of the json a request came with
+
+    @param default What to do without one. It is refused unless there is one.
+    """
+    body = request.get_json(silent=True)
+    found = body.get(name) if isinstance(body, dict) else None
+    if found is None and default is not Refused:
+        return default
+    # not isinstance: to python, True is a number
+    if type(found) is not kind:
+        raise Refused(f"{name} föht oda is foisch.")
+    return found
+
+
+def signed_in() -> auth.User:
+    """! Who uses the mini app, which every request has to prove"""
+    scheme, _, init_data = request.headers.get("Authorization", "").partition(
+        " ",
+    )
+    user = (
+        auth.mini_app_user(init_data, lc.config["bot_token"], datetime.now())
+        if scheme == "tma"
+        else None
+    )
+    if user is None:
+        raise Refused("De Seitn is ogloffn. Moch s' in Telegram nei auf.", 401)
+    return user
+
+
+def start(bot) -> threading.Thread | None:
+    """! Serves the pages in a thread, if there is an address for them"""
+    if not lc.config.get("webapp_url"):
+        return None
+    app = create_app(bot)
+    server = waitress.create_server(
+        app,
+        host=lc.config.get("web_host"),
+        port=lc.config.get("web_port"),
+        threads=6,
+        ident=None,
+    )
+    thread = threading.Thread(target=server.run, name="web", daemon=True)
+    thread.server = server
+    thread.start()
+    return thread

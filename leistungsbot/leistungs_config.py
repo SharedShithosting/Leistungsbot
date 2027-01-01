@@ -38,6 +38,13 @@ template = {
     "evening_ends": confuse.Optional(int, default=12),
     # day and month, like "05.01.", without it there is only /slideshow
     "slideshow_day": confuse.Optional(str),
+    # where the mini app can be reached, an https address. Without it there is
+    # no web server.
+    "webapp_url": confuse.Optional(str),
+    "web_host": confuse.Optional(str, default="127.0.0.1"),
+    "web_port": confuse.Optional(int, default=8080),
+    # how many of our own reverse proxies a request comes through
+    "web_proxies": confuse.Optional(int, default=0),
     # Absent means no calendar is kept, which is what every deployment did
     # before there was one. See leistungsbot.leistungs_calendar.
     "calendar": confuse.Optional(

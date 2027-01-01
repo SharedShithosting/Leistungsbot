@@ -55,6 +55,14 @@ class MemoryTables:
         )
         return self.convert(cursor.fetchall()) or []
 
+    def getPhoto(self, key: int) -> dict | None:
+        cursor = self.cursor(dictionary=True)
+        cursor.execute(
+            'SELECT * FROM "leistungstag_photos" WHERE "key" = ?;',
+            (key,),
+        )
+        return self.convert(cursor.fetchone())
+
     def addPhoto(
         self,
         leistungstag: int,
