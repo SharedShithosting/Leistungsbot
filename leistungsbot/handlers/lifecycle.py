@@ -218,6 +218,15 @@ class PollLifecycleHandlers:
         self,
         message: telebot.types.Message,
     ) -> None:
+        try:
+            self.process_alternate_location(message)
+        except Exception as error:
+            self.helper.report_error(message, error)
+
+    def process_alternate_location(
+        self,
+        message: telebot.types.Message,
+    ) -> None:
         context = self.context_of(message)
         if context.leistungstag is None:
             self.bot.send_message(

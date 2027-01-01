@@ -20,6 +20,8 @@ class LocationHandlers:
 
     def add_location(self, message):
         try:
+            if self.is_a_stranger(message.from_user, message.chat.id):
+                return
             self.bot.set_state(
                 message.from_user.id,
                 LeistungsState.searchLocation,
@@ -59,6 +61,7 @@ class LocationHandlers:
             if not self.helper.remove_location(message.text):
                 self.bot.reply_to(message, "De Location kenn i ned.")
                 return
+            self.bot.delete_state(message.from_user.id, message.chat.id)
             self.helper.log_action(
                 message.from_user,
                 "remove_location",

@@ -77,7 +77,7 @@ class LocationTables:
         cursor = self.cursor(dictionary=True)
         cursor.execute(
             'SELECT "l"."key", "l"."name", "l"."closed_down", "lt"."date", '
-            '(SELECT AVG("rating") FROM "location_rating" '
+            '(SELECT AVG(MIN("rating", 5)) FROM "location_rating" '
             'WHERE "location" = "l"."key") AS "rating" '
             'FROM "locations" "l" LEFT JOIN "leistungstag" "lt" '
             'ON "lt"."location" = "l"."key" '
@@ -100,7 +100,7 @@ class LocationTables:
         cursor = self.cursor(dictionary=True)
         cursor.execute(
             'SELECT "l"."key", "l"."name", MAX("lt"."date") AS "last", '
-            '(SELECT AVG("rating") FROM "location_rating" '
+            '(SELECT AVG(MIN("rating", 5)) FROM "location_rating" '
             'WHERE "location" = "l"."key") AS "rating" '
             'FROM "leistungstag" "lt" '
             'JOIN "locations" "l" ON "l"."key" = "lt"."location" '

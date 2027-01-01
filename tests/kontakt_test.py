@@ -154,3 +154,15 @@ def test_the_note_belongs_to_its_message(app):
     ]
     assert note.kwargs["reply_to_message_id"] == 4711
     assert str(VISITOR) in note.args[1].split("</a>")[1]
+
+
+def test_a_long_message_does_not_hide_the_error(app):
+    app.bot.forward_message.side_effect = RuntimeError("no such chat")
+
+    write(app, "/kontakt")
+    write(app, "ä" * 4096)
+
+    (report,) = [t for t in support.sent_texts(app) if "Hi Devs" in t]
+    assert len(report) <= 4096
+    assert "no such chat" in report
+    assert str(VISITOR) in report

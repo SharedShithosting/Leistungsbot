@@ -28,6 +28,16 @@ def distance(a: dict, b: dict) -> float:
     return math.hypot(a["lat"] - b["lat"], east)
 
 
+def waiting_since(candidate: dict) -> tuple:
+    """! Sorts by when a location was added
+
+    The ones without a date were there before the bot wrote it down, so they
+    come first, in the order of their keys.
+    """
+    added_at = candidate["added_at"]
+    return added_at is not None, added_at or candidate["key"]
+
+
 def suggest(
     candidates: list[dict],
     last: dict | None,
@@ -36,7 +46,7 @@ def suggest(
     """! The most wanted, the closest and the longest waiting one
 
     In that order. When two of them are the same location, or one cannot be
-    told (no votes, no last leistungstag, no dates), the rest is random.
+    told (no votes, no last leistungstag), the rest is random.
 
     @param last Where the group went last
     """
@@ -47,9 +57,8 @@ def suggest(
         picks.append(max(wanted, key=lambda c: c["votes"]))
     if last and candidates:
         picks.append(min(candidates, key=lambda c: distance(c, last)))
-    dated = [c for c in candidates if c["added_at"]]
-    if dated:
-        picks.append(min(dated, key=lambda c: c["added_at"]))
+    if candidates:
+        picks.append(min(candidates, key=waiting_since))
 
     picks += rng.sample(candidates, len(candidates))
     unique: dict[int, dict] = {}
